@@ -16,6 +16,7 @@ import android.util.Base64
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import com.suna.speaker.Engine
+import com.suna.speaker.core.Cleanup
 import com.suna.speaker.core.Direction
 import com.suna.speaker.core.ParseResult
 import com.suna.speaker.core.PaymentParser
@@ -53,16 +54,16 @@ class Bridge(private val a: MainActivity, private val e: Engine) {
     @JavascriptInterface fun totals(from: Double): String = e.store.totals(from.toLong()).toString()
     @JavascriptInterface fun remove(ids: String) = e.store.delete(list(ids))
     @JavascriptInterface fun restore(ids: String) = e.store.restore(list(ids))
-    @JavascriptInterface fun erase(ids: String) = e.store.erase(list(ids))
+    @JavascriptInterface fun erase(ids: String) = e.store.erase(list(ids), Cleanup.cutoff(System.currentTimeMillis()))
     @JavascriptInterface fun deleted(): String = e.store.deleted().toString()
     @JavascriptInterface fun deletedCount(): Int = e.store.deletedCount()
     /** "3,8,12" to numbers. An empty text means every payment, so anything unreadable must stop here. */
     private fun list(ids: String): List<Long> = if (ids.isEmpty()) emptyList() else ids.split(",").map { it.toLong() }
 
-    /** Payments older than 60 days, or "null". They only leave history through oldDelete, after the user confirms. */
+    /** Payments older than 60 days, or "null". oldErase deletes them permanently, after the user confirms. */
     @JavascriptInterface fun oldPayments(): String = e.cleaner.old()?.toString() ?: "null"
     @JavascriptInterface fun oldKeep() = e.cleaner.answered()
-    @JavascriptInterface fun oldDelete(before: Double) = e.cleaner.delete(before.toLong())
+    @JavascriptInterface fun oldErase(before: Double) = e.cleaner.erase(before.toLong())
 
     /** Asks where to save the file, or makes it and opens Android's share list. */
     @JavascriptInterface fun export(json: String, share: Boolean) { if (share) a.shareExport(json) else a.saveExport(json) }

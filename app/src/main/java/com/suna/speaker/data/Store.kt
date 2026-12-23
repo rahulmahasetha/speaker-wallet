@@ -115,10 +115,15 @@ class Store(c: Context) : SQLiteOpenHelper(c, "suna.db", null, 3) {
     // In all three calls an empty list means every payment. Any number of payments is one statement.
     fun delete(ids: List<Long>) = mark(System.currentTimeMillis(), "deleted=0" + pick(ids))
     fun restore(ids: List<Long>) = mark(0, "deleted>0" + pick(ids))
-    /** Moves payments from before this time to deleted history. */
-    fun deleteOld(before: Long) = mark(System.currentTimeMillis(), "deleted=0 AND at<$before")
-    /** Gone for good. Only payments that are already in deleted history can be erased. */
-    fun erase(ids: List<Long>) { writableDatabase.delete("tx", "deleted>0" + pick(ids), null); revision++ }
+    /** Gone for good. Only payments in deleted history, and only from before [before]: newer ones are skipped, whatever the screen asks for. */
+    fun erase(ids: List<Long>, before: Long) { writableDatabase.delete("tx", "deleted>0 AND at<$before" + pick(ids), null); revision++ }
+    /** Gone for good, from history and deleted history. */
+    fun eraseOld(before: Long) { writableDatabase.delete("tx", "at<$before", null); revision++ }
+    /** How many payments in deleted history are from before this time, with the first and last of them. */
+    fun deletedBefore(before: Long): Triple<Int, Long, Long> =
+        readableDatabase.rawQuery("SELECT COUNT(*), IFNULL(MIN(at),0), IFNULL(MAX(at),0) FROM tx WHERE deleted>0 AND at<$before", null).use {
+            it.moveToFirst(); Triple(it.getInt(0), it.getLong(1), it.getLong(2))
+        }
     fun deleted(): JSONArray = query("deleted>0", emptyArray(), 1000, 0, "deleted DESC, at DESC")
     fun deletedCount(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM tx WHERE deleted>0", null).use { it.moveToFirst(); it.getInt(0) }
 

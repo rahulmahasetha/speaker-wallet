@@ -36,7 +36,7 @@ first, because Android Studio signs with a different key.
 | `voice/` | Plays clips, handles queue, calls and volume |
 | `data/` | Settings and history, stored on the phone |
 | `data/Exporter.kt` | Writes history as a PDF or CSV file |
-| `data/Cleaner.kt` | Finds payments older than 60 days, and moves them to deleted history when the user confirms |
+| `data/Cleaner.kt` | Finds payments older than 60 days, and deletes them permanently when the user confirms |
 | `Engine.kt` | Connects all of the above |
 | `ui/` and `assets/ui/` | The screens. `strings.js` holds all Nepali and English text |
 | `tools/make_voice.py` | Makes the voice files, four voices per language. `--list` prints every clip to record with a real person |

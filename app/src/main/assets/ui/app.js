@@ -52,6 +52,8 @@ const P = {
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.5"/>', phone: '<rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M11 17.500h2"/>',
   mail: '<path d="M3 6h18v12H3zM3.500 6.500 12 13l8.500-6.500"/>',
   save: '<path d="M12 3v11M7.5 10 12 14.5 16.5 10M4 16v4h16v-4"/>',
+  share: '<path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v8h14v-8"/>', open: '<path d="M6 9.5l6 6 6-6"/>',
+  doc: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>', table: '<path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14"/>',
   speak: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8 9h8M8 12h5"/>', clock: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"/>',
   info: '<path d="M12 11v6M12 7.500v.1"/><circle cx="12" cy="12" r="9"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.600v.1"/>',
@@ -153,35 +155,51 @@ function datesSheet() {
 }
 
 /* One button for each chosen payment app, and for any other wallet with saved payments. */
-function walletBar(act = "wallet", on = hist.app) {
+function walletBar() {
+  const on = hist.app;
   const all = [...new Set([...S.apps.map(a => a.label), ...J(Native.wallets()), ...(on ? [on] : [])])];
-  return all.length < 2 ? "" : `<div class="wallets" role="group" aria-label="${t("app")}">${["", ...all].map(w => `<button data-a="${act}" data-v="${esc(w)}" aria-pressed="${w === on}">${w ? walletIcon(w) + esc(w) : t("everyApp")}</button>`).join("")}</div>`;
+  return all.length < 2 ? "" : `<div class="wallets" role="group" aria-label="${t("app")}">${["", ...all].map(w => `<button data-a="wallet" data-v="${esc(w)}" aria-pressed="${w === on}">${w ? walletIcon(w) + esc(w) : t("everyApp")}</button>`).join("")}</div>`;
 }
 function sums() {
   const s = J(Native.walletTotals(hist.app, ...range())), w = hist.app, one = (k, all, v, c) => `<div>${esc(w ? t(k, { w }) : t(all))}<strong class="${c}">${money(v)}</strong></div>`;
   return one("walletIn", "totalIn", s.in, "in") + one("walletOut", "totalOut", s.out, "out") + `<button class="exp" data-a="export" aria-label="${t("exportBtn")}">${ic("save", 18)}${t("export")}</button>`;
 }
 
-/* ---------- export ---------- */
-let exp = { when: "month", a: "", b: "", app: "", type: "pdf" };
-function exportPage() {
-  const [from, to] = range(exp), s = J(Native.walletTotals(exp.app, from, to)), now = iso(new Date()), T = exp.type.toUpperCase(), apps = walletBar("expApp", exp.app);
-  const f = (id, k, v) => `<label>${t(k)}<input type="date" id="${id}" max="${now}" value="${v}"></label>`, first = from || s.first;
-  const file = (k, how) => `<button data-a="expType" data-v="${k}" aria-pressed="${exp.type === k}"><b>${k.toUpperCase()}</b><small>${t(how)}</small></button>`;
-  return `${upBar(`<span class="exptitle">${t("exportTitle")}</span>`)}<div class="page export">${apps ? `<h2>${t("whichApps")}</h2>${apps}` : ""}<h2>${t("whichDates")}</h2>
-    <div class="presets">${["today", "yesterday", "week", "month", "lastMonth", "all"].map(k => `<button data-a="expWhen" data-v="${k}" aria-pressed="${exp.when === k}">${t("d_" + k)}</button>`).join("")}</div>
-    <div class="days">${f("eA", "from", first ? iso(new Date(first)) : "")}${f("eB", "to", to ? iso(new Date(to - 1)) : now)}</div>
-    <h2>${t("whichFile")}</h2><div class="presets files">${file("pdf", "pdfHow")}${file("csv", "csvHow")}</div>
-    <div class="expsum"><b>${count(s.n)}, ${exp.app ? esc(exp.app) : t("everyApp")}</b><div>${t("received")}<strong class="in">${money(s.in)}</strong></div><div>${t("sent")}<strong class="out">${money(s.out)}</strong></div></div></div>
-    <div class="expgo"><button class="btn" data-a="expSave" ${s.n ? "" : "disabled"}>${t("saveFile", { f: T })}</button><button class="btn plain" data-a="expShare" ${s.n ? "" : "disabled"}>${t("share")}</button></div>`;
+/* ---------- export: a panel over the screen, with the dates and the app already chosen in History ---------- */
+let exp = { when: "month", a: "", b: "", app: "", n: 0 };
+const EXP_DATES = ["today", "yesterday", "month"];
+const expApps = () => [...new Set([...S.apps.map(a => a.label), ...J(Native.wallets()), ...(exp.app ? [exp.app] : [])])];
+/* The first and last day in the file, as yyyy-mm-dd. */
+const expDays = e => { const [a, b] = range(e), from = a || J(Native.walletTotals(e.app, a, b)).first; return [iso(from ? new Date(from) : new Date()), iso(b ? new Date(b - 1) : new Date())]; };
+const span = ([a, b]) => a === b ? shortDay(a) : shortDay(a) + " – " + shortDay(b);
+const expLayer = (title, body, part = "") => { hideToast(); const still = $(".expsheet"); layer.innerHTML = `<div class="scrim${still ? " still" : ""}" data-a="close"><div class="sheet expsheet" data-part="${part}" role="dialog" aria-modal="true"><h1>${title}</h1>${body}</div></div>`; };
+function expSheet() {
+  exp.n = J(Native.walletTotals(exp.app, ...range(exp))).n;
+  const off = exp.n ? "" : "disabled", pill = (act, icon, text) => `<button data-a="${act}">${icon}<span>${text}</span>${ic("open", 18)}</button>`;
+  const file = (k, icon, how) => { const T = k.toUpperCase(); return `<div class="expfile">${ic(icon, 26, 2)}<div><b>${T}</b><small>${t(how)}</small></div>
+    <button class="expshare" data-a="expShare" data-v="${k}" aria-label="${t("share")}, ${T}" ${off}>${ic("share", 20, 2.2)}</button><button class="expsave" data-a="expSave" data-v="${k}" aria-label="${t("saveBtn")}, ${T}" ${off}>${ic("save", 18)}${t("saveBtn")}</button></div>`; };
+  expLayer(exp.n ? count(exp.n, "exp") : t("exp0"), `<div class="exppick">${pill("expDates", ic("cal", 20, 2.2), exp.when === "pick" ? span([exp.a, exp.b]) : t("d_" + exp.when))}${expApps().length > 1 ? pill("expApps", exp.app ? walletIcon(exp.app) : ic("phone", 20, 2.2), exp.app ? esc(exp.app) : t("everyApp")) : ""}</div>${file("pdf", "doc", "pdfHow")}${file("csv", "table", "csvHow")}`);
 }
-const runExport = share => { const [from, to] = range(exp); Native.export(JSON.stringify({ from, to, app: exp.app, type: exp.type }), share); };
-/* Payments older than 60 days. Suna asks, and nothing is deleted without an answer. */
+const expRow = (act, v, on, icon, text, small) => `<button class="exprow" role="radio" aria-checked="${on}" data-a="${act}" data-v="${esc(v)}">${icon}<b>${text}</b><small>${small}</small><i>${ic("tick", 16, 3.4)}</i></button>`;
+function expDatesSheet() {
+  const own = !EXP_DATES.includes(exp.when), days = expDays(exp), now = iso(new Date()), f = (id, k, v) => `<label>${t(k)}<input type="date" id="${id}" max="${now}" value="${v}"></label>`;
+  expLayer(t("whichDates"), `<div role="radiogroup" aria-label="${t("whichDates")}">${EXP_DATES.map(k => expRow("expWhen", k, exp.when === k, "", t("d_" + k), span(expDays({ when: k })))).join("")}${expRow("expWhen", "pick", own, "", t("anyDate"), "")}</div>
+    <div class="days">${f("eA", "from", days[0])}${f("eB", "to", days[1])}</div><button class="btn" data-a="expBack">${t("done")}</button>`, "dates");
+}
+function expAppsSheet() {
+  const r = range(exp), n = a => count(J(Native.walletTotals(a, ...r)).n);
+  expLayer(t("whichApps"), `<div role="radiogroup" aria-label="${t("whichApps")}">${["", ...expApps()].map(a => expRow("expApp", a, exp.app === a, a ? walletIcon(a) : `<span class="wi">${ic("phone", 16, 2.2)}</span>`, a ? esc(a) : t("everyApp"), n(a))).join("")}</div>`, "apps");
+}
+const runExport = (type, share) => { const [from, to] = range(exp); Native.export(JSON.stringify({ from, to, app: exp.app, type }), share); };
+/* Delete moves a payment to Deleted history at any time. Deleting permanently is possible only when it is more than 60 days old. The phone checks the same rule again. */
+const isOld = x => { const n = new Date(); return x.at < new Date(n.getFullYear(), n.getMonth(), n.getDate() - 60).getTime(); };
+const freeOn = x => { const d = new Date(x.at); return shortDay(iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 61))); };
+/* Payments older than 60 days: keep, or delete permanently? Nothing is deleted without an answer. */
 const oldDates = o => { const d = ms => { const s = iso(new Date(ms)); return shortDay(s); }; return { a: d(o.first), b: d(o.last) }; };
 function oldCard() {
   const o = J(Native.oldPayments()); if (!o || !o.ask) return "";
   return `<div class="old"><h2>${t("oldTitle")}</h2><p class="soft">${o.n === 1 ? t("old1") : t("oldN", { n: o.n })} ${t("oldSafe")}</p>
-    <div><button class="btn" data-a="oldKeep">${t("keep")}</button><button class="btn danger" data-a="oldAsk">${t("del")}</button></div><button class="link" data-a="oldExport" data-x="${o.first}" data-y="${o.last}">${t("oldExport")}</button></div>`;
+    <div><button class="btn" data-a="oldKeep">${t("keep")}</button><button class="btn danger" data-a="oldAsk">${t("erase")}</button></div>${o.live ? `<button class="link" data-a="oldExport" data-x="${o.first}" data-y="${o.last}">${t("oldExport")}</button>` : ""}</div>`;
 }
 // People may type Nepali digits, so search with plain ones.
 const plain = q => q.replace(/[०-९]/g, d => "०१२३४५६७८९".indexOf(d));
@@ -234,15 +252,15 @@ function settings() {
 }
 /* The pages behind the rows of Settings. */
 const SUBS = {
-  voice: () => `${upBar(t("sVoice"))}<div class="page">${langSeg("voice", t("speakIn"), "voiceHow")}${voicePick()}<section class="group cut">${slider("volume", "loud", 10, 100, 10)}${slider("speed", "speed", 70, 150, 10)}</section>
-    ${setRow("bell", "bell")}${setRow("sayWallet", "sayWallet")}</div><div class="expgo one"><button class="btn" data-a="test">${ic("home", 24)}${t("testVoice")}</button></div>`,
+  voice: () => `${upBar(t("sVoice"))}<div class="page voicepage">${langSeg("voice", t("speakIn"), "voiceHow")}${voicePick()}<section class="group cut">${slider("volume", "loud", 10, 100, 10)}${slider("speed", "speed", 70, 150, 10)}</section>
+    ${setRow("bell", "bell")}${setRow("sayWallet", "sayWallet")}</div><div class="expgo one"><button class="btn slim" data-a="test">${ic("home", 24)}${t("testVoice")}</button></div>`,
   speak: () => { const p = S.prefs; return `${upBar(t("sWhat"))}<div class="page"><section class="group flat">${setRow("sayReceived", "sayIn")}${setRow("saySent", "saySent", "saySentHow")}</section>
     <section class="group">${setRow("hideAmount", "hide", "hideHow")}
       <div class="set"><span>${t("min")}<small>${t("minHow")}</small></span><input class="num" id="min" inputmode="numeric" maxlength="6" value="${p.minRupees ? digits(p.minRupees) : ""}" placeholder="${ne() ? "रु ०" : "Rs 0"}" aria-label="${t("min")}"></div></section>
     ${setRow("quiet", "quiet", "quietHow")}${p.quiet ? `<div class="times">${stepper("quietFrom", "from")}${stepper("quietTo", "to")}</div>` : ""}</div>`; },
   data: () => { const o = J(Native.oldPayments()); return `${upBar(t("sHistory"))}<div class="page"><p class="soft pad20">${t("dataHow")}</p>
     <section class="group flat">${link("sub:export", t("exportTitle"), t("exportHow"))}${link("sub:deleted", t("deletedHistory"), count(Native.deletedCount()))}</section>
-    ${o ? `<div class="olds"><b>${o.n === 1 ? t("old1") : t("oldN", { n: o.n })}</b><p class="soft">${t("oldStay")}</p><button class="btn" data-a="oldAsk">${t("oldDelete")}</button><button class="btn danger" data-a="wipe">${t("wipe")}</button></div>` : `<div class="olds"><b>${t("oldHistory")}</b><p class="soft">${t("oldNever")}</p></div>`}</div>`; },
+    ${o ? `<div class="olds"><b>${o.n === 1 ? t("old1") : t("oldN", { n: o.n })}</b><p class="soft">${t("oldStay")}</p><button class="btn" data-a="oldAsk">${t("oldDelete")}</button></div>` : `<div class="olds"><b>${t("oldHistory")}</b><p class="soft">${t("oldNever")}</p></div>`}</div>`; },
   help: () => { const stat = (a, label, how, ok, yes, no) => `<button class="set" data-a="${a}"><span>${t(label)}<small>${t(how)}</small></span><b class="${ok ? "in" : "no"}">${t(ok ? yes : no)}</b>${ic("next", 18)}</button>`;
     return `${upBar(t("sHelp"))}<div class="page"><section class="group flat"><h2>${t("noSpeak")}</h2>${stat("goAccess", "access", "accessHow", S.allowed, "on", "off")}${stat("goBattery", "battery", "batteryHow", S.battery, "batteryOk", "batteryNo")}</section>
     <section class="group"><h2>${t("missing")}</h2>${link("sub:check", t("check"), t("checkShort"))}${link("sub:unread", t("unread"), count(J(Native.unread()).length, "msg"))}</section>
@@ -255,13 +273,13 @@ function deleted() {
   const d = see(J(Native.deleted()));
   if (!d.length) { sel = null; return upBar(t("deletedHistory")) + `<div class="page"><div class="empty"><h2>${t("deletedNone")}</h2><p class="soft">${t("deletedHow")}</p></div></div>`; }
   if (sel) { const here = new Set(d.map(x => x.id)); sel.forEach(id => here.has(id) || sel.delete(id)); }
-  const when = x => day(x.at) + ", ";
+  const when = x => day(x.at) + ", ", old = d.some(isOld);
   return sel ? `<header class="head back"><button class="icon" data-a="selEnd" aria-label="${t("close")}">${ic("x")}</button><h1 id="selN"></h1><button class="link end" data-a="selAll"></button></header>
       <div class="page picking">${d.map(x => row(x, "pick", when(x), sel.has(x.id))).join("")}</div>
-      <div class="actions"><button class="btn" data-a="restore" data-id="sel">${t("restore")}</button><button class="btn plain warn" data-a="eraseAsk" data-id="sel">${t("erase")}</button></div>`
+      <div class="actions"><button class="btn" data-a="restore" data-id="sel">${t("restore")}</button>${old ? `<button class="btn plain warn" data-a="eraseAsk" data-id="sel">${t("erase")}</button>` : ""}</div>`
     : `<header class="head back"><button class="icon" data-a="up" aria-label="${t("back")}">${ic("back")}</button><h1>${t("deletedHistory")}</h1><button class="link end" data-a="selStart">${t("select")}</button></header>
       <div class="page"><p class="soft" style="padding:0 20px 10px">${t("deletedHow")}</p>${d.map(x => row(x, "openDeleted", when(x))).join("")}
-      <div class="pad" style="display:grid;gap:10px;border-top:8px solid var(--mist)"><button class="btn" data-a="restore" data-id="">${t("restoreAll")}</button><button class="btn plain warn" data-a="eraseAsk" data-id="">${t("eraseAllBtn")}</button></div></div>`;
+      <div class="pad" style="display:grid;gap:10px;border-top:8px solid var(--mist)"><button class="btn" data-a="restore" data-id="">${t("restoreAll")}</button>${old ? `<button class="btn plain warn" data-a="eraseAsk" data-id="">${t("eraseAllBtn")}</button>` : ""}</div></div>`;
 }
 /* Ticking a payment changes that row and the counters, never the whole list. */
 function selCount() {
@@ -307,10 +325,11 @@ function setup() {
 function openTx(id, gone) {
   const x = find(id); if (!x) return; hideToast();
   const sec = x.delay < 0 ? "" : (Math.max(100, x.delay) / 1000).toFixed(1);
+  const lock = `<p class="soft small lock">${t("tooNew", { d: freeOn(x) })}</p>`;
   const line = (k, v) => v ? `<dt>${t(k)}</dt><dd>${v}</dd>` : "";
   layer.innerHTML = `<div class="scrim" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><div>${t(x.received ? "received" : "sent")}</div><div class="big ${x.received ? "in" : "out"}">${money(x.paisa)}</div>
     <dl>${line("person", esc(x.party))}${line("app", esc(x.label))}${line("time", day(x.at) + ", " + clock(x.at))}${line("txn", esc(x.txn))}${line("voice", x.spoken ? t("spokenIn", { s: sec }) : t("notSpoken"))}</dl>
-    ${x.received && !gone ? `<p class="soft small">${t("proof")}</p>` : ""}${gone ? `<button class="btn" data-a="restore" data-id="${x.id}">${ic("again", 22)}${t("restore")}</button><button class="btn plain warn" data-a="eraseAsk" data-id="${x.id}">${t("erase")}</button>`
+    ${x.received && !gone ? `<p class="soft small">${t("proof")}</p>` : ""}${gone ? `<button class="btn" data-a="restore" data-id="${x.id}">${ic("again", 22)}${t("restore")}</button>${isOld(x) ? `<button class="btn plain warn" data-a="eraseAsk" data-id="${x.id}">${t("erase")}</button>` : lock}`
       : `<button class="btn" data-a="againId" data-id="${x.id}">${ic("again", 22)}${t("hearAgain")}</button><button class="btn plain" data-a="del" data-id="${x.id}">${t("del")}</button>`}</div></div>`;
 }
 const find = id => seen.get(+id);
@@ -339,7 +358,7 @@ function draw() {
   document.documentElement.lang = S.prefs.ui;
   seen.clear(); drawnDay = dayStart();
   app.className = step >= 0 ? "setting-up" : view === "home" ? (S.prefs.on && S.allowed && S.apps.length ? "home" : "home off") : "";
-  app.innerHTML = step >= 0 ? setup() : sub === "export" ? exportPage() : view === "home" ? home() : view === "history" ? history() : settings();
+  app.innerHTML = step >= 0 ? setup() : view === "home" ? home() : view === "history" ? history() : settings();
   const p = scroller(); if (p) p.scrollTop = scrolls[key()] || 0;
   const w = $("[data-a=wallet][aria-pressed=true]"); if (w) w.parentElement.scrollLeft = w.offsetLeft - 20;
   selCount(); counter(); ticking();
@@ -378,7 +397,7 @@ function back() {
 }
 /* Android may close a hidden app to save memory. Reopen it where it was. */
 function resume() {
-  try { const m = J(Native.screen()); if (step >= 0 || !m.view) return; ({ view, sub, nav, scrolls } = m); hist = { ...hist, ...m.hist }; if (sub === "apps") Native.loadApps(); } catch (_) {}
+  try { const m = J(Native.screen()); if (step >= 0 || !m.view) return; ({ view, sub, nav, scrolls } = m); hist = { ...hist, ...m.hist }; if (sub === "export") sub = ""; nav = nav.filter(n => n[1] !== "export"); if (sub === "apps") Native.loadApps(); } catch (_) {}
 }
 const save = (k, v) => { S.prefs[k] = v; Native.set(JSON.stringify({ k, v })); };
 /* The rings move from the first sound to the last word: the phone says when each happens. */
@@ -396,7 +415,11 @@ const ACT = {
   open: e => openTx(e.dataset.id), openDeleted: e => openTx(e.dataset.id, true), close(e, ev) { if (e.classList.contains("scrim") && ev.target !== e) return; closeLayer(); },
   del(e) { Native.remove(e.dataset.id); closeLayer(); redraw(); toast(t("deleted")); },
   restore(e) { const n = picked(e); Native.restore(n); sel = null; closeLayer(); redraw(); toast(t("restored")); },
-  eraseAsk(e) { const n = picked(e), many = n.split(",").length; ask(n ? many > 1 ? t("eraseMany", { n: many }) : t("eraseOne") : t("eraseAll"), t("eraseHow"), t("erase"), "erase", n); },
+  eraseAsk(e) { // only the ones that may go, so the number in the question is always right
+    const n = picked(e), want = n ? n.split(",").map(find) : [...seen.values()], ok = want.filter(isOld);
+    if (!ok.length) return toast(t("noneOld"));
+    ask(ok.length === 1 ? t("eraseOne") : t("eraseMany", { n: ok.length }), t("eraseHow") + (ok.length < want.length ? " " + t("newStay") : ""), t("erase"), "erase", ok.map(x => x.id).join(","));
+  },
   erase(e) { Native.erase(e.dataset.id); sel = null; closeLayer(); redraw(); toast(t("erased")); },
   selStart() { sel = new Set(); redraw(); }, selEnd() { sel = null; redraw(); },
   pick(e) { const id = +e.dataset.id, on = !sel.has(id); on ? sel.add(id) : sel.delete(id); e.setAttribute("aria-checked", on); selCount(); },
@@ -410,14 +433,15 @@ const ACT = {
     if (v === "pick") { const a = $("#dA").value, b = $("#dB").value; if (!a && !b) return; [hist.a, hist.b] = [a || b, b || a].sort(); }
     hist.when = v; hist.limit = PAGE; closeLayer(); scrolls[key()] = 0; draw(); remember();
   },
-  export() { exp = { ...exp, when: hist.when, a: hist.a, b: hist.b, app: hist.app }; go("history", "export"); },
-  expApp(e) { exp.app = e.dataset.v; redraw(); },
-  expWhen(e) { exp.when = e.dataset.v; redraw(); }, expType(e) { exp.type = e.dataset.v; redraw(); },
-  expSave: () => runExport(false), expShare: () => runExport(true),
-  oldExport(e) { exp = { ...exp, when: "pick", a: iso(new Date(+e.dataset.x)), b: iso(new Date(+e.dataset.y)), app: "" }; go("home", "export"); },
+  export() { exp = { ...exp, when: hist.when, a: hist.a, b: hist.b, app: hist.app }; expSheet(); },
+  expDates: () => expDatesSheet(), expApps: () => expAppsSheet(), expBack: () => expSheet(),
+  expApp(e) { exp.app = e.dataset.v; expSheet(); },
+  expWhen(e) { if (e.dataset.v === "pick") [exp.a, exp.b] = expDays(exp); exp.when = e.dataset.v; expDatesSheet(); },
+  expSave: e => runExport(e.dataset.v, false), expShare: e => runExport(e.dataset.v, true),
+  oldExport(e) { exp = { ...exp, when: "pick", a: iso(new Date(+e.dataset.x)), b: iso(new Date(+e.dataset.y)), app: "" }; expSheet(); },
   oldKeep() { Native.oldKeep(); redraw(); toast(t("oldKept")); },
-  oldAsk(e) { const o = J(Native.oldPayments()); if (o) ask(o.n === 1 ? t("oldAsk1") : t("oldAskN", { n: o.n }), t("oldAskHow", oldDates(o)), t("yesDelete"), "oldYes", o.last + 1); },
-  oldYes(e) { Native.oldDelete(+e.dataset.id); last = null; closeLayer(); redraw(); toast(t("wiped")); },
+  oldAsk(e) { const o = J(Native.oldPayments()); if (o) ask(o.n === 1 ? t("eraseOne") : t("eraseMany", { n: o.n }), t("oldAskHow", { ...oldDates(o), h: o.live, g: o.n - o.live }) + " " + t("eraseHow"), t("erase"), "oldYes", o.last + 1); },
+  oldYes(e) { Native.oldErase(+e.dataset.id); last = null; closeLayer(); redraw(); toast(t("erased")); },
   clearSearch() { hist = { dir: "all", q: "", app: "", when: "all", a: "", b: "", limit: PAGE }; scrolls[key()] = 0; draw(); },
   more(e) { const skip = hist.limit; hist.limit += PAGE; e.parentElement.outerHTML = histRows(skip); },
   voiceNo(e) { save(e.dataset.k, +e.dataset.v); redraw(); Native.test(500, true); },
@@ -430,8 +454,7 @@ const ACT = {
     $("#res").innerHTML = checked.html = `<div class="result">${r.kind === "payment" ? `<div>${t(r.received ? "received" : "sent")}</div><strong class="${r.received ? "in" : "out"}" style="font-size:36px;line-height:1.2">${money(r.paisa)}</strong>${r.party ? `<div>${t("person")}: ${esc(r.party)}</div>` : ""}${r.txn ? `<div>${t("txn")}: ${esc(r.txn)}</div>` : ""}` : t(r.kind === "ignored" ? "checkIgnored" : "checkUnclear")}</div>`; $("#msg").blur(); },
   email() { if (!Native.email(DEV.email)) { Native.copy(DEV.email); toast(t("emailCopied")); } },
   copyUnread() { Native.copy(J(Native.unread()).map(m => m.label + "\n" + m.body).join("\n\n")); toast(t("copied")); }, clearUnread() { Native.clearUnread(); redraw(); },
-  wipe: () => ask(t("wipeAsk"), t("wipeHow"), t("wipe"), "wipeYes", 0),
-  wipeYes() { Native.remove(""); last = null; closeLayer(); redraw(); toast(t("wiped")); }, closeBtn: () => closeLayer(),
+  closeBtn: () => closeLayer(),
   next() { step++; if (step === 2) { apps = null; Native.loadApps(); } draw(); }, prev() { step--; if (step === 2) { apps = null; Native.loadApps(); } draw(); },
   finish() { save("ready", true); step = -1; nav = []; apps = null; arrive("home", ""); },
 };
@@ -442,7 +465,7 @@ document.addEventListener("click", ev => {
   if (e.dataset.id === "sel" && !(sel && sel.size)) return; // nothing ticked must never mean "all"
   const [a, x] = e.dataset.a.split(":");
   if (a === "pref") { save(x, !S.prefs[x]); return x === "quiet" ? redraw() : e.setAttribute("aria-checked", S.prefs[x]); }
-  if (a === "sub") { if (x === "export") exp = { ...exp, when: "month", app: "" }; return go("settings", x); }
+  if (a === "sub") { if (x !== "export") return go("settings", x); exp = { ...exp, when: "month", app: "" }; return expSheet(); }
   ACT[a](e, ev);
 });
 let qT;
@@ -455,7 +478,7 @@ document.addEventListener("input", ev => {
   if (e.id === "min") save("minRupees", +(e.value.replace(/[०-९]/g, d => "०१२३४५६७८९".indexOf(d)).replace(/\D/g, "") || 0));
 });
 document.addEventListener("change", ev => { const e = ev.target; if (e.type === "range") { save(e.dataset.k, +e.value); ACT.test(); }
-  if (e.id === "eA" || e.id === "eB") { const a = $("#eA").value, b = $("#eB").value; if (a || b) { [exp.a, exp.b] = [a || b, b || a].sort(); exp.when = "pick"; } redraw(); } });
+  if (e.id === "eA" || e.id === "eB") { const a = $("#eA").value, b = $("#eB").value; if (a || b) { [exp.a, exp.b] = [a || b, b || a].sort(); exp.when = "pick"; } expDatesSheet(); } });
 
 /* ---------- calls from the phone ---------- */
 window.onNative = (name, x) => {
@@ -469,7 +492,7 @@ window.onNative = (name, x) => {
   if (name === "icons") { for (const a of apps || []) if (x[a.pkg]) a.icon = x[a.pkg]; document.querySelectorAll(".app").forEach(e => { const u = x[e.dataset.p]; if (u) { const m = new Image(); m.src = u; m.alt = ""; e.querySelector(".noicon").replaceChildren(m); } }); return; }
   if (name === "status") return refresh();
   if (name === "walletIcons") return showWalletIcons(x);
-  if (name === "exported") { if (x !== "shared") toast(t(x === "saved" ? "expSaved" : "expFailed")); return; }
+  if (name === "exported") { if (x !== "failed" && $(".expsheet")) closeLayer(); if (x !== "shared") toast(t(x === "saved" ? "expSaved" : "expFailed")); return; }
   if (name === "payment") {
     last = x; const typing = document.activeElement && document.activeElement.matches("input,textarea");
     if (step < 0 && view === "home") redraw(); else counter();
@@ -481,7 +504,7 @@ window.onNative = (name, x) => {
 };
 window.setInsets = (top, bottom) => { const s = document.documentElement.style; s.setProperty("--top", top + "px"); s.setProperty("--bottom", bottom + "px"); };
 window.onBack = () => {
-  if (layer.innerHTML) { closeLayer(); return true; }
+  if (layer.innerHTML) { const s = $(".expsheet"); s && s.dataset.part ? expSheet() : closeLayer(); return true; }
   if (step > 0) { ACT.prev(); return true; }
   if (step === 0) return false;
   return back();
