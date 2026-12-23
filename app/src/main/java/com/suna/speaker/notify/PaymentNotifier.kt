@@ -20,6 +20,9 @@ import com.suna.speaker.R
 import com.suna.speaker.core.Direction
 import com.suna.speaker.ui.MainActivity
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 class RepeatReceiver : BroadcastReceiver() {
@@ -45,6 +48,7 @@ object PaymentNotifier {
         direction: Direction,
         paisa: Long,
         party: String?,
+        txnId: String?,
         postedAt: Long,
         nepali: Boolean
     ) {
@@ -58,18 +62,13 @@ object PaymentNotifier {
         val received = direction == Direction.RECEIVED
         val amt = formatMoney(paisa, nepali)
         val title = if (received) {
-            if (nepali) "+ $amt प्राप्त" else "+ $amt Received"
+            if (nepali) "+ $amt सफलतापूर्वक जम्मा भयो" else "+ $amt credited successfully"
         } else {
-            if (nepali) "− $amt पठाइयो" else "− $amt Sent"
+            if (nepali) "− $amt सफलतापूर्वक पठाइयो" else "− $amt debited successfully"
         }
 
-        val body = buildString {
-            if (!party.isNullOrBlank()) {
-                append(party)
-                append(" • ")
-            }
-            append(label)
-        }
+        val body = summary(label, received, party, nepali)
+        val full = details(label, received, party, txnId, postedAt, nepali)
 
         val openIntent = PendingIntent.getActivity(
             c,
@@ -99,6 +98,7 @@ object PaymentNotifier {
             .setColor(if (received) GREEN else INDIGO)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(full))
             .setWhen(postedAt)
             .setShowWhen(true)
             .setAutoCancel(true)
@@ -107,6 +107,39 @@ object PaymentNotifier {
             .build()
 
         nm.notify(id.toInt(), notif)
+    }
+
+    private fun partyLabel(received: Boolean, nepali: Boolean) =
+        if (received) { if (nepali) "पठाउने:" else "From" } else { if (nepali) "पाउने:" else "To" }
+
+    /** The one line under the title. */
+    internal fun summary(label: String, received: Boolean, party: String?, nepali: Boolean) =
+        if (party.isNullOrBlank()) label else "${partyLabel(received, nepali)} $party, $label"
+
+    /** Shown when the notification is swiped down. A detail the wallet did not give is left out. */
+    internal fun details(label: String, received: Boolean, party: String?, txnId: String?, at: Long, nepali: Boolean) =
+        listOfNotNull(
+            party?.takeIf { it.isNotBlank() }?.let { "${partyLabel(received, nepali).removeSuffix(":")}: $it" },
+            (if (nepali) "वालेट: " else "Wallet: ") + label,
+            txnId?.takeIf { it.isNotBlank() }?.let { (if (nepali) "कारोबार नं.: " else "Transaction ID: ") + it },
+            (if (nepali) "समय: " else "Time: ") + formatTime(at, nepali)
+        ).joinToString("\n")
+
+    internal fun formatTime(at: Long, nepali: Boolean): String {
+        if (!nepali) return SimpleDateFormat("d MMM yyyy, h:mm", Locale.ENGLISH).format(Date(at)) +
+            if (Calendar.getInstance().apply { timeInMillis = at }.get(Calendar.HOUR_OF_DAY) < 12) " am" else " pm"
+        val d = Calendar.getInstance().apply { timeInMillis = at }
+        val h = d.get(Calendar.HOUR_OF_DAY)
+        val part = if (h < 4) "राति" else if (h < 12) "बिहान" else if (h < 16) "दिउँसो" else if (h < 20) "साँझ" else "राति"
+        val hour = if (h % 12 == 0) 12 else h % 12
+        val minute = d.get(Calendar.MINUTE).toString().padStart(2, '0')
+        return nepaliDigits("${d.get(Calendar.DAY_OF_MONTH)} ${MONTHS[d.get(Calendar.MONTH)]} ${d.get(Calendar.YEAR)}, $part $hour:$minute")
+    }
+
+    private val MONTHS = arrayOf("जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर", "अक्टोबर", "नोभेम्बर", "डिसेम्बर")
+
+    internal fun nepaliDigits(s: String) = buildString(s.length) {
+        for (ch in s) append(if (ch in '0'..'9') '०' + (ch - '0') else ch)
     }
 
     private fun ensureChannel(nm: NotificationManager, nepali: Boolean) {

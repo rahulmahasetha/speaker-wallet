@@ -35,9 +35,11 @@ first, because Android Studio signs with a different key.
 | `listener/PaymentListener.kt` | Receives notifications from Android |
 | `voice/` | Plays clips, handles queue, calls and volume |
 | `data/` | Settings and history, stored on the phone |
+| `data/Exporter.kt` | Writes history as a PDF or CSV file |
+| `data/Cleaner.kt` | Moves payments older than 30 days to deleted history, if turned on |
 | `Engine.kt` | Connects all of the above |
 | `ui/` and `assets/ui/` | The screens. `strings.js` holds all Nepali and English text |
-| `tools/make_voice.py` | Makes the voice files. `--list` prints every clip to record with a real person |
+| `tools/make_voice.py` | Makes the voice files, four voices per language. `--list` prints every clip to record with a real person |
 | `tools/logo.py` | Draws the logo and app icons |
 | `logo/` | Logo files, with the 512 px icon for the Play Store |
 | `tools/make_preview.py` | Makes a browser preview of the app |

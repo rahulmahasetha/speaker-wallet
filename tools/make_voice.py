@@ -5,6 +5,7 @@ Pack layout: 4-byte big-endian header length, JSON header, then 8-bit mu-law mon
 Header: {"rate":16000,"clips":{"id":[offset,length],...}}
 
 Usage: make_voice.py <ne-model.onnx> <en-model.onnx> <out-dir>
+Makes four voices per language: ne.pack, ne2.pack ... en4.pack. A file that is already there is kept.
 To use a real voice artist instead: record every id printed by --list as a WAV and pack them the same way.
 """
 import json, struct, sys, os
@@ -68,11 +69,27 @@ def synth(voice, text, speaker, length, tries=3):
         outs.append(trim(np.concatenate([c.audio_float_array for c in voice.synthesize(text, syn_config=cfg)]), voice.config.sample_rate))
     return sorted(outs, key=len)[len(outs) // 2]   # median length = most typical take
 
-def pack(voice, clips, speaker, length, path):
+def deepen(a, rate):
+    """A lower, larger-sounding voice at the same speed. Needs ffmpeg with rubberband."""
+    import subprocess
+    k = 0.87   # part of the drop moves the whole voice, the rest only the pitch, so words stay clear
+    f = f"asetrate={int(rate * k)},aresample={rate},rubberband=pitch=0.74:formant=preserved:tempo={1 / k:.3f}"
+    raw = ["-f", "f32le", "-ar", str(rate), "-ac", "1"]
+    # silence on both sides, or the filter eats the start and end of short words
+    a = np.concatenate([np.zeros(rate // 5), a, np.zeros(rate // 5)]).astype("<f4")
+    o = subprocess.run(["ffmpeg", "-loglevel", "error", *raw, "-i", "-", "-af", f, *raw, "-"], input=a.tobytes(), stdout=subprocess.PIPE, check=True)
+    return trim(np.frombuffer(o.stdout, "<f4").astype(float), rate)
+
+# speaker number in the model, pace (higher is slower), made deeper
+VOICES = {"ne": [(0, 0.88, False), (11, 0.88, False), (8, 0.88, False), (8, 0.88, True)],
+          "en": [(0, 1.12, False), (108, 1.12, False), (360, 1.12, False), (342, 1.12, False)]}
+
+def pack(voice, clips, speaker, length, path, deep=False):
     head, blob, off, rate = {}, [], 0, voice.config.sample_rate
     for k, t in clips.items():
         stretch = 1.25 if len(t) <= 6 else 1.0   # one short word alone comes out rushed
-        m = mulaw(loud(synth(voice, t, speaker, length * stretch)))
+        a = synth(voice, t, speaker, length * stretch)
+        m = mulaw(loud(deepen(a, rate) if deep else a))
         head[k] = [off, len(m)]; blob.append(m.tobytes()); off += len(m)
     h = json.dumps({"rate": rate, "clips": head}, separators=(",", ":")).encode()
     with open(path, "wb") as f:
@@ -89,5 +106,8 @@ if __name__ == "__main__":
     from piper import PiperVoice
     ne, en, out = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
-    pack(PiperVoice.load(ne), ne_clips(), int(os.environ.get("NE_SPK", 0)), 0.88, out + "/ne.pack")
-    pack(PiperVoice.load(en), en_clips(), int(os.environ.get("EN_SPK", 0)), 1.12, out + "/en.pack")
+    for lang, model, clips in (("ne", ne, ne_clips()), ("en", en, en_clips())):
+        voice = PiperVoice.load(model)
+        for n, (speaker, pace, deep) in enumerate(VOICES[lang], 1):
+            path = f"{out}/{lang}{n if n > 1 else ''}.pack"
+            if not os.path.exists(path): pack(voice, clips, speaker, pace, path, deep)

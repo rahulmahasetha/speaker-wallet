@@ -47,8 +47,11 @@ class Store(c: Context) : SQLiteOpenHelper(c, "suna.db", null, 3) {
 
     fun get(id: Long): JSONObject? = query("id=?", arrayOf("$id"), 1).optJSONObject(0)
 
-    fun list(from: Long, dir: String, q: String, limit: Int, skip: Int): JSONArray {
+    /** Payments from [from] up to, but not including, [to]. A [to] of 0 means no end. */
+    fun list(from: Long, to: Long, dir: String, q: String, limit: Int, skip: Int, wallet: String): JSONArray {
         val where = StringBuilder("deleted=0 AND at>=?"); val args = mutableListOf("$from")
+        if (to > 0) { where.append(" AND at<?"); args += "$to" }
+        if (wallet.isNotEmpty()) { where.append(" AND label=?"); args += wallet }
         if (dir == "in") where.append(" AND received=1")
         if (dir == "out") where.append(" AND received=0")
         if (q.isNotBlank()) {
@@ -79,10 +82,40 @@ class Store(c: Context) : SQLiteOpenHelper(c, "suna.db", null, 3) {
             JSONObject().put("in", it.getLong(0)).put("inCount", it.getInt(1)).put("out", it.getLong(2)).put("outCount", it.getInt(3))
         }
 
+    /** Totals between two times for one wallet, or for every wallet when the name is empty. A [to] of 0 means no end. */
+    fun walletTotals(wallet: String, from: Long, to: Long): JSONObject =
+        readableDatabase.rawQuery("SELECT IFNULL(SUM(received*paisa),0), IFNULL(SUM((1-received)*paisa),0), COUNT(*), IFNULL(MIN(at),0), IFNULL(MAX(at),0) FROM tx WHERE deleted=0 AND at>=?" +
+            (if (to > 0) " AND at<?" else "") + (if (wallet.isEmpty()) "" else " AND label=?"),
+            listOfNotNull("$from", if (to > 0) "$to" else null, wallet.ifEmpty { null }).toTypedArray()).use {
+            it.moveToFirst()
+            JSONObject().put("in", it.getLong(0)).put("out", it.getLong(1)).put("n", it.getInt(2)).put("first", it.getLong(3)).put("last", it.getLong(4))
+        }
+
+    /** Hands over payments one by one, newest first, for a file. */
+    inline fun each(from: Long, to: Long, wallet: String, limit: Int, use: (at: Long, received: Boolean, paisa: Long, party: String, label: String, txn: String) -> Unit) =
+        readableDatabase.rawQuery("SELECT at,received,paisa,party,label,txn FROM tx WHERE deleted=0 AND at>=? AND at<?" +
+            (if (wallet.isEmpty()) "" else " AND label=?") + " ORDER BY at DESC, id DESC LIMIT $limit",
+            listOfNotNull("$from", "$to", wallet.ifEmpty { null }).toTypedArray()).use { c ->
+            while (c.moveToNext()) use(c.getLong(0), c.getInt(1) == 1, c.getLong(2), c.getString(3) ?: "", c.getString(4), c.getString(5) ?: "")
+        }
+
+    /** Every wallet that has payments in history. */
+    fun wallets(): JSONArray =
+        readableDatabase.rawQuery("SELECT DISTINCT label FROM tx WHERE deleted=0 ORDER BY label", null).use { c ->
+            JSONArray().also { while (c.moveToNext()) it.put(c.getString(0)) }
+        }
+
     // Deleting is two steps. "deleted" holds the time a payment was removed from history, or 0.
     // In all three calls an empty list means every payment. Any number of payments is one statement.
     fun delete(ids: List<Long>) = mark(System.currentTimeMillis(), "deleted=0" + pick(ids))
     fun restore(ids: List<Long>) = mark(0, "deleted>0" + pick(ids))
+    /** Moves payments between two times to deleted history. Returns how many. */
+    fun deleteOld(from: Long, to: Long): Int =
+        writableDatabase.update("tx", ContentValues().apply { put("deleted", System.currentTimeMillis()) }, "deleted=0 AND at>=? AND at<?", arrayOf("$from", "$to"))
+            .also { if (it > 0) revision++ }
+    /** The newest of these deleted payments that is older than [before], or 0. */
+    fun newestDeleted(ids: List<Long>, before: Long): Long =
+        readableDatabase.rawQuery("SELECT IFNULL(MAX(at),0) FROM tx WHERE deleted>0 AND at<?" + pick(ids), arrayOf("$before")).use { it.moveToFirst(); it.getLong(0) }
     /** Gone for good. Only payments that are already in deleted history can be erased. */
     fun erase(ids: List<Long>) { writableDatabase.delete("tx", "deleted>0" + pick(ids), null); revision++ }
     fun deleted(): JSONArray = query("deleted>0", emptyArray(), 1000, 0, "deleted DESC, at DESC")

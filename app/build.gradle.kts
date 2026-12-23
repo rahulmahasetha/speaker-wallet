@@ -10,8 +10,8 @@ android {
         applicationId = "com.suna.speaker" // cannot change after the first Play Store upload
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
     }
     buildTypes {
         release {

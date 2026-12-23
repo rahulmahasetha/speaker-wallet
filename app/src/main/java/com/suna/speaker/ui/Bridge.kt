@@ -1,13 +1,14 @@
 package com.suna.speaker.ui
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.provider.Telephony
@@ -36,21 +37,34 @@ class Bridge(private val a: MainActivity, private val e: Engine) {
         .put("battery", (a.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(a.packageName))
         .put("speaking", e.announcer.speaking)
         .put("rev", e.store.revision)
+        .put("sdk", Build.VERSION.SDK_INT)
+        .put("xiaomi", xiaomi)
         .put("quietNow", e.prefs.isQuietNow())
         .put("apps", JSONArray(e.prefs.apps().map { (p, l) -> JSONObject().put("pkg", p).put("label", l).put("brand", Wallets.brand(p, l) ?: "") }))
         .toString()
 
-    @JavascriptInterface fun set(json: String) { JSONObject(json).let { e.prefs.set(it.getString("k"), it.get("v")) } }
+    @JavascriptInterface fun set(json: String) {
+        JSONObject(json).let { e.prefs.set(it.getString("k"), it.get("v")); if (it.getString("k") == "autoDelete" && it.get("v") == true) e.cleaner.turnedOn() }
+    }
 
-    @JavascriptInterface fun list(from: Double, dir: String, q: String, limit: Int, skip: Int): String = e.store.list(from.toLong(), dir, q, limit, skip).toString()
+    @JavascriptInterface fun list(from: Double, to: Double, dir: String, q: String, limit: Int, skip: Int, wallet: String): String = e.store.list(from.toLong(), to.toLong(), dir, q, limit, skip, wallet).toString()
+    @JavascriptInterface fun walletTotals(wallet: String, from: Double, to: Double): String = e.store.walletTotals(wallet, from.toLong(), to.toLong()).toString()
+    @JavascriptInterface fun wallets(): String = e.store.wallets().toString()
     @JavascriptInterface fun totals(from: Double): String = e.store.totals(from.toLong()).toString()
     @JavascriptInterface fun remove(ids: String) = e.store.delete(list(ids))
-    @JavascriptInterface fun restore(ids: String) = e.store.restore(list(ids))
+    @JavascriptInterface fun restore(ids: String) = e.cleaner.restore(list(ids))
     @JavascriptInterface fun erase(ids: String) = e.store.erase(list(ids))
     @JavascriptInterface fun deleted(): String = e.store.deleted().toString()
     @JavascriptInterface fun deletedCount(): Int = e.store.deletedCount()
     /** "3,8,12" to numbers. An empty text means every payment, so anything unreadable must stop here. */
     private fun list(ids: String): List<Long> = if (ids.isEmpty()) emptyList() else ids.split(",").map { it.toLong() }
+
+    /** Old payments that will soon leave history, or "null". */
+    @JavascriptInterface fun oldPayments(): String = e.cleaner.reminder()?.toString() ?: "null"
+    @JavascriptInterface fun oldAnswer(keep: Boolean) = e.cleaner.answer(keep)
+
+    /** Asks where to save the file, or makes it and opens Android's share list. */
+    @JavascriptInterface fun export(json: String, share: Boolean) { if (share) a.shareExport(json) else a.saveExport(json) }
 
     @JavascriptInterface fun screen(): String = e.screen
     @JavascriptInterface fun saveScreen(json: String) { e.screen = json }
@@ -60,7 +74,7 @@ class Bridge(private val a: MainActivity, private val e: Engine) {
 
     @JavascriptInterface fun repeat(id: Int) = e.repeat(id.toLong())
     @JavascriptInterface fun test(rupees: Int, received: Boolean) =
-        e.announcer.say(Announcer.Item(if (received) Direction.RECEIVED else Direction.SENT, rupees * 100L, "esewa", force = true))
+        e.announcer.say(Announcer.Item(if (received) Direction.RECEIVED else Direction.SENT, rupees * 100L, "esewa", force = true, sample = true))
 
     @JavascriptInterface fun check(text: String): String = JSONObject().also { j ->
         when (val r = PaymentParser.parse(null, text)) {
@@ -108,12 +122,35 @@ class Bridge(private val a: MainActivity, private val e: Engine) {
 
     @JavascriptInterface fun setApp(pkg: String, label: String, on: Boolean) { if (!Wallets.isChat(pkg)) e.prefs.setApp(pkg, label, on) }
 
-    @JavascriptInterface fun openAccess() = open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
-    @JavascriptInterface fun openBattery() = open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-    @JavascriptInterface fun openAppInfo() = open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.packageName)))
+    private val xiaomi = Build.MANUFACTURER.lowercase() in listOf("xiaomi", "redmi", "poco")
+    private val self = Uri.parse("package:" + a.packageName)
+    private val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self)
 
-    private fun open(i: Intent) {
-        a.runOnUiThread { try { a.startActivity(i) } catch (_: ActivityNotFoundException) { a.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+    /** Android 11 and newer: Suna's own page with the switch. Older: the list of apps. */
+    @JavascriptInterface fun openAccess() = open(
+        if (Build.VERSION.SDK_INT < 30) null else Intent("android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS")
+            .putExtra("android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME", ComponentName(a, PaymentListener::class.java).flattenToString()),
+        Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+
+    /** The page where the user can choose "Unrestricted" (Android 12+) or "No restrictions" (Xiaomi). */
+    @JavascriptInterface fun openBattery() = open(
+        if (!xiaomi) null else Intent().setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"))
+            .putExtra("package_name", a.packageName).putExtra("package_label", "Suna"),
+        if (Build.VERSION.SDK_INT < 31) null else Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", self),
+        if (Build.VERSION.SDK_INT < 31 && !xiaomi) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) else null,
+        appInfo)
+
+    @JavascriptInterface fun openAppInfo() = open(appInfo)
+
+    /** Opens the email app with the address filled in. False when the phone has no email app. */
+    @JavascriptInterface fun email(address: String): Boolean =
+        try { a.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address")).putExtra(Intent.EXTRA_SUBJECT, "Suna")); true } catch (_: Exception) { false }
+
+    /** Opens the first page this phone has. Phone makers rename or lock these pages, so any failure means "try the next". */
+    private fun open(vararg pages: Intent?) = a.runOnUiThread {
+        for (i in listOfNotNull(*pages, Intent(Settings.ACTION_SETTINGS))) {
+            try { a.startActivity(i); return@runOnUiThread } catch (_: Exception) {}
+        }
     }
 
     @JavascriptInterface fun copy(text: String) = a.runOnUiThread {

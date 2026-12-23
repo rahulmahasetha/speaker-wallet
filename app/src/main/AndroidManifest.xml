@@ -49,5 +49,12 @@
         <receiver
             android:name="com.suna.speaker.notify.RepeatReceiver"
             android:exported="false" />
+
+        <!-- Hands an exported file to the app chosen under "Share", and only that file. -->
+        <provider
+            android:name="com.suna.speaker.data.ShareFiles"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

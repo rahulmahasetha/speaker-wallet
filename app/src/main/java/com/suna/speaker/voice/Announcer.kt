@@ -17,7 +17,7 @@ import kotlin.concurrent.thread
 
 /** Speaks payments one at a time, waits while a phone call is active, and shortens speech when a queue builds. */
 class Announcer(private val c: Context, private val prefs: Prefs, private val onSpeaking: (Boolean) -> Unit) {
-    class Item(val direction: Direction, val paisa: Long, val brand: String?, val force: Boolean = false, val onStart: () -> Unit = {}) {
+    class Item(val direction: Direction, val paisa: Long, val brand: String?, val force: Boolean = false, val sample: Boolean = false, val onStart: () -> Unit = {}) {
         val queuedAt = SystemClock.elapsedRealtime()
     }
 
@@ -29,6 +29,7 @@ class Announcer(private val c: Context, private val prefs: Prefs, private val on
     @Volatile var speaking = false
         private set(v) { if (field != v) { field = v; onSpeaking(v) } }
     private var packLang = ""
+    private var packFile = ""
 
     init {
         thread(name = "announcer", isDaemon = true) {
@@ -41,12 +42,17 @@ class Announcer(private val c: Context, private val prefs: Prefs, private val on
         }
     }
 
-    fun say(i: Item) { queue.put(i) }
+    /** Trying several voices quickly plays only the newest one, not a queue of samples. */
+    fun say(i: Item) {
+        if (i.sample) queue.removeAll { it.sample }
+        queue.put(i)
+    }
 
     private fun voice(): VoicePack {
         val lang = prefs.str("voice")
-        pack?.let { if (packLang == lang) return it }
-        return VoicePack.load(c, lang).also { pack = it; packLang = lang }
+        val file = prefs.voiceFile(lang)
+        pack?.let { if (packFile == file) return it }
+        return VoicePack.load(c, file).also { pack = it; packLang = lang; packFile = file } // only one voice is kept
     }
 
     /** Returns null when the payment is too old to be worth saying. It stays in history either way. */

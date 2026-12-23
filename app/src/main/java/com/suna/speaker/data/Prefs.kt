@@ -9,10 +9,11 @@ class Prefs(c: Context) {
     private val sp = c.getSharedPreferences("suna", Context.MODE_PRIVATE)
 
     private val defaults: Map<String, Any> = mapOf(
-        "ready" to false, "ui" to "ne", "voice" to "ne", "on" to true,
+        "ready" to false, "ui" to "ne", "voice" to "ne", "neVoice" to 1, "enVoice" to 1, "on" to true,
         "sayReceived" to true, "saySent" to true, "sayWallet" to true, "hideAmount" to false, "bell" to true,
         "volume" to 100, "speed" to 100, "minRupees" to 0,
-        "quiet" to false, "quietFrom" to 21, "quietTo" to 6
+        "quiet" to false, "quietFrom" to 21, "quietTo" to 6,
+        "autoDelete" to false, "exportFirst" to true, "cleanStart" to 0, "cleanKeep" to 0, "cleanSeen" to 0
     )
 
     fun bool(k: String) = sp.getBoolean(k, defaults[k] as Boolean)
@@ -30,6 +31,9 @@ class Prefs(c: Context) {
         }
         e.apply()
     }
+
+    /** The chosen voice file in assets/voice: ne, ne2, ne3, ne4, en ... The first voice has no number. */
+    fun voiceFile(lang: String): String = int(lang + "Voice").let { if (it in 2..4) lang + it else lang }
 
     fun json() = JSONObject().also { j ->
         defaults.forEach { (k, d) -> j.put(k, when (d) { is Boolean -> bool(k); is Int -> int(k); else -> str(k) }) }

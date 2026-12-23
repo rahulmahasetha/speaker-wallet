@@ -3,6 +3,7 @@ package com.suna.speaker
 import android.annotation.SuppressLint
 import android.content.Context
 import com.suna.speaker.core.*
+import com.suna.speaker.data.Cleaner
 import com.suna.speaker.data.Prefs
 import com.suna.speaker.data.Store
 import com.suna.speaker.notify.PaymentNotifier
@@ -20,6 +21,7 @@ class Engine private constructor(private val app: Context) {
 
     val prefs = Prefs(app)
     val store = Store(app)
+    val cleaner = Cleaner(prefs, store)
     val announcer = Announcer(app, prefs) { on -> onEvent?.invoke("speaking", on.toString()) }
     private val guard = DuplicateGuard()
     private val work = Executors.newSingleThreadExecutor()
@@ -59,9 +61,13 @@ class Engine private constructor(private val app: Context) {
         })
         val id = store.add(pkg, label, brand, p.direction, p.amountPaisa, p.party, p.txnId, postedAt, guard.fingerprint(pkg, key, eventTime, p))
         row.set(id)
-        PaymentNotifier.show(app, id, label, p.direction, p.amountPaisa, p.party, postedAt, prefs.str("ui") == "ne")
+        PaymentNotifier.show(app, id, label, p.direction, p.amountPaisa, p.party, p.txnId, postedAt, prefs.str("ui") == "ne")
         store.get(id)?.let { onEvent?.invoke("payment", it.toString()) }
+        clean()
     }
+
+    /** Moves old payments out of history, if the user asked for that. */
+    fun clean() = work.execute { if (cleaner.run()) onEvent?.invoke("status", "null") }
 
     fun repeat(id: Long) {
         val t: JSONObject = store.get(id) ?: return

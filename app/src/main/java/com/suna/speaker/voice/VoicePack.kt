@@ -37,8 +37,8 @@ class VoicePack private constructor(val rate: Int, private val clips: Map<String
             (Math.signum(y) * (Math.pow(256.0, Math.abs(y)) - 1) / 255 * 32767).toInt().toShort()
         }
 
-        fun load(c: Context, lang: String): VoicePack {
-            val b = open(c, "voice/$lang.pack")
+        fun load(c: Context, file: String): VoicePack {
+            val b = open(c, "voice/$file.pack")
             val head = ByteArray(b.getInt(0)) { i -> b.get(4 + i) }
             val j = JSONObject(String(head, Charsets.UTF_8))
             val cj = j.getJSONObject("clips")
