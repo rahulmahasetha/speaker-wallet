@@ -56,8 +56,6 @@ class Announcer(private val c: Context, private val prefs: Prefs, private val on
     }
 
     private fun speak(i: Item) {
-        // The switch may have been turned off while this waited.
-        if (!i.force && !prefs.bool("on")) return
         val v = voice()
         val ids = Phrase.build(i.direction, i.paisa, i.brand, Phrase.Options(packLang, prefs.bool("sayWallet"), prefs.bool("hideAmount"), short = queue.size >= 2))
         val bell = if (prefs.bool("bell")) v.bell(i.direction == Direction.RECEIVED) else SILENCE

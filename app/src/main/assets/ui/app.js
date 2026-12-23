@@ -350,7 +350,7 @@ window.onNative = (name, x) => {
     last = x; const typing = document.activeElement && document.activeElement.matches("input,textarea");
     if (step < 0 && view === "home") redraw(); else counter();
     if (step < 0 && view === "history" && !typing && !layer.innerHTML) $("#rows").innerHTML = histRows();
-    if (step < 0 && view !== "home" && !counterOn) toast(`${t(x.received ? "received" : "sent")}: ${money(x.paisa)}`);
+    if (step < 0 && !counterOn) showBanner(x);
   }
   if (name === "spoken" && seen.has(x.id)) seen.set(x.id, x);
   if (name === "speaking") setSpeaking(x);
@@ -374,6 +374,21 @@ function ticking() {
   if (need && !timer) timer = setInterval(tick, 20000); else if (!need && timer) { clearInterval(timer); timer = 0; }
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) { keepScroll(); remember(); } ticking(); });
+
+let bannerT = 0;
+function showBanner(x) {
+  const b = $("#banner"); if (!b) return;
+  const dir = t(x.received ? "received" : "sent");
+  const amt = (x.received ? "+ " : "− ") + money(x.paisa);
+  const who = [x.party, x.label].filter(Boolean).map(esc).join(" • ") + " • " + t("now");
+  b.innerHTML = `<div class="banner" data-a="open" data-id="${x.id}">
+    <span class="banner-ic${x.received ? "" : " out"}">${ic(x.received ? "down" : "up", 20, 2.8)}</span>
+    <span class="banner-mid"><span class="banner-dir">${dir}</span><div class="banner-amt">${amt}</div><div class="banner-who">${who}</div></span>
+    <button class="banner-btn" data-a="againId" data-id="${x.id}">${t("hearAgain")}</button></div>`;
+  b.classList.add("show");
+  clearTimeout(bannerT);
+  bannerT = setTimeout(() => b.classList.remove("show"), 6000);
+}
 
 resume();
 draw();

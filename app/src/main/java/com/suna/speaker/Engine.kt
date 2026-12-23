@@ -5,21 +5,22 @@ import android.content.Context
 import com.suna.speaker.core.*
 import com.suna.speaker.data.Prefs
 import com.suna.speaker.data.Store
+import com.suna.speaker.notify.PaymentNotifier
 import com.suna.speaker.voice.Announcer
 import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
 /** The path of a payment: notification text, read, duplicate check, speak, save, tell the screen. */
-class Engine private constructor(c: Context) {
+class Engine private constructor(private val app: Context) {
     /** The screen, only while it is visible. When it is null nothing is prepared for display. */
     @Volatile var onEvent: ((name: String, json: String) -> Unit)? = null
     /** Where the user was, so the app reopens on the same screen. */
     @Volatile var screen = ""
 
-    val prefs = Prefs(c)
-    val store = Store(c)
-    val announcer = Announcer(c, prefs) { on -> onEvent?.invoke("speaking", on.toString()) }
+    val prefs = Prefs(app)
+    val store = Store(app)
+    val announcer = Announcer(app, prefs) { on -> onEvent?.invoke("speaking", on.toString()) }
     private val guard = DuplicateGuard()
     private val work = Executors.newSingleThreadExecutor()
 
@@ -45,7 +46,7 @@ class Engine private constructor(c: Context) {
         if (!guard.isNew(pkg, key, eventTime, p, postedAt)) return
         val brand = Wallets.brand(pkg, label)
         val received = p.direction == Direction.RECEIVED
-        val speak = prefs.bool("on") && !prefs.isQuietNow() && prefs.bool(if (received) "sayReceived" else "saySent") &&
+        val speak = !prefs.isQuietNow() && prefs.bool(if (received) "sayReceived" else "saySent") &&
             p.amountPaisa >= prefs.int("minRupees") * 100L
 
         // Queue speech first; the database write takes a few ms and must not delay it.
@@ -58,6 +59,7 @@ class Engine private constructor(c: Context) {
         })
         val id = store.add(pkg, label, brand, p.direction, p.amountPaisa, p.party, p.txnId, postedAt, guard.fingerprint(pkg, key, eventTime, p))
         row.set(id)
+        PaymentNotifier.show(app, id, label, p.direction, p.amountPaisa, p.party, postedAt, prefs.str("ui") == "ne")
         store.get(id)?.let { onEvent?.invoke("payment", it.toString()) }
     }
 

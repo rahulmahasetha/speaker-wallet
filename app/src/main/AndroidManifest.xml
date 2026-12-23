@@ -2,6 +2,8 @@
 <!-- No INTERNET permission on purpose: payment data cannot leave the phone. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Lets the setup screen list installed apps so the user can pick their wallets. -->
     <queries>
         <intent>
@@ -43,5 +45,9 @@
                 android:name="android.service.notification.disabled_filter_types"
                 android:value="ongoing" />
         </service>
+
+        <receiver
+            android:name="com.suna.speaker.notify.RepeatReceiver"
+            android:exported="false" />
     </application>
 </manifest>
