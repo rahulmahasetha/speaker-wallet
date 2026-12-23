@@ -1,0 +1,1 @@
+-keepclassmembers class com.suna.speaker.ui.Bridge { @android.webkit.JavascriptInterface <methods>; }

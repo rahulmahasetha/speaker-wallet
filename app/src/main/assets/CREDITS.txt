@@ -1,0 +1,9 @@
+Suna uses these works:
+
+Nepali voice: made with Piper from OpenSLR 43 by Google (http://www.openslr.org/43/), CC BY-SA 4.0
+  https://creativecommons.org/licenses/by-sa/4.0/
+English voice: made with Piper from LibriTTS (http://www.openslr.org/60/), CC BY 4.0
+  https://creativecommons.org/licenses/by/4.0/
+The voice clips were generated from models trained on this data, then trimmed and made louder.
+Font: Anek Devanagari by Ek Type, SIL Open Font License (see ui/anek-OFL.txt)
+Logo letters: Poppins by Indian Type Foundry, SIL Open Font License
