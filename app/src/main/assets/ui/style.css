@@ -34,9 +34,9 @@ svg{display:block;flex:none}
 .bar b{font-size:22px;font-weight:750;line-height:1.2;display:block}
 .switch{width:66px;height:38px;border-radius:19px;background:#8b909b;position:relative;flex:none;transition:background .18s}
 .switch::after{content:"";position:absolute;left:4px;top:4px;width:30px;height:30px;border-radius:50%;background:#fff;transition:transform .18s}
-.switch[aria-checked=true]{background:var(--ink)}
+.switch[aria-checked=true]{background:var(--leaf)}
 .switch[aria-checked=true]::after{transform:translateX(28px)}
-.field .switch[aria-checked=true]::after{background:var(--marigold)}
+.field .switch[aria-checked=true]{background:var(--ink)}
 
 .drum{position:relative;width:min(70vw,38vh,290px);aspect-ratio:1;margin:22px auto 24px;display:block;border-radius:50%}
 .drum i{position:absolute;inset:0;border-radius:50%;border:2px solid var(--ink);opacity:.2}
@@ -76,8 +76,6 @@ svg{display:block;flex:none}
 /* A fixed height lets the browser skip rows that are off screen and still return to the exact scroll position.
    Icons are backgrounds, so a row stays a handful of elements even with hundreds of payments. */
 .row{height:69px;content-visibility:auto}
-.row .mark{background:var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v15M5.5 12.5 12 19l6.5-6.5'/%3E%3C/svg%3E") center/20px no-repeat}
-.row .mark.out{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233646A8' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M5.5 11.5 12 5l6.5 6.5'/%3E%3C/svg%3E") center/20px no-repeat}
 .row .tick{margin:0 3px}
 .row[aria-checked=true]{background:#FFF3D6}
 .row[aria-checked=true] .tick{background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFB81C' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/22px no-repeat;box-shadow:none}
@@ -87,8 +85,6 @@ svg{display:block;flex:none}
 .actions .btn{font-size:17px;padding:8px 10px;line-height:1.2}
 .row+.row{border-top:1px solid var(--mist)}
 .row:active{background:var(--mist)}
-.row .mark{width:38px;height:38px;border-radius:50%;flex:none}
-.row .mark.out{box-shadow:inset 0 0 0 2px var(--indigo)}
 .row .mid{flex:1;min-width:0}
 .row .mid b,.row .mid span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .mid b{font-weight:650}
@@ -281,10 +277,42 @@ summary::-webkit-details-marker{display:none}
 .expsum{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;padding:10px 16px;border-radius:14px;background:var(--mist);font-size:15px;color:#50555F}
 .expsum b{grid-column:1/3;font-size:17px;color:var(--ink)}
 .expsum strong{display:block;font-size:21px;line-height:1.2;font-weight:750;font-stretch:80%}
-.expgo{display:grid;gap:10px;padding:10px var(--pad) calc(var(--bottom) + 14px)}
+.expgo{display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:10px var(--pad) calc(var(--bottom) + 14px)}
 .old{position:relative;z-index:1;margin:4px 0 18px;padding:16px;border-radius:18px;background:#fff;color:var(--ink);text-align:left}
 .old p{margin:4px 0 12px}
-.old>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.old>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.old .link{display:block;margin:6px auto 0}
 .old .btn{min-height:50px;padding:6px 8px;font-size:17px;line-height:1.2}
 .exptitle{font-size:24px}
-@media (max-height:760px){.expgo{grid-template-columns:2fr 1fr}.expgo .btn{font-size:17px;padding:8px;line-height:1.2}}
+.expgo .btn{font-size:17px;padding:8px;line-height:1.2}
+.wi{position:relative;display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:7px;background:#DDE0E6;color:#3F4550;font-size:14px;line-height:1;font-weight:800}
+.wi s{text-decoration:none}
+.row .wi{width:42px;height:42px;border-radius:11px;font-size:21px}
+.wi i{position:absolute;right:-6px;bottom:-5px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v15M5.5 12.5 12 19l6.5-6.5'/%3E%3C/svg%3E") center/13px no-repeat}
+.wi i.out{background-color:var(--indigo);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M5.5 11.5 12 5l6.5 6.5'/%3E%3C/svg%3E")}
+.wallets button{display:flex;align-items:center;gap:8px}
+.wallets .wi{margin-left:-6px}
+.export .wallets{flex-wrap:wrap;margin:8px 0 14px;padding:0}
+.danger{background:#fff;color:#B32214;box-shadow:inset 0 0 0 1.5px var(--red)}
+.danger:active{background:var(--mist)}
+.letters{margin:0 var(--pad) 12px}
+.health{display:flex;align-items:center;gap:12px;margin:0 var(--pad) 8px;padding:12px 16px;border-radius:14px;background:#E5F2EB;line-height:1.3}
+.health svg{flex:none;color:var(--leaf)}
+.health span{flex:1;min-width:0}
+.health small{display:block;font-size:15px;color:#3F4550}
+.health.bad{background:var(--red);color:#fff}
+.health.bad svg{color:#fff}
+.health button{flex:none;min-height:44px;padding:0 16px;border-radius:11px;background:#fff;color:var(--ink);font-weight:750}
+.item{padding-top:0;padding-bottom:0;min-height:66px}
+.item>svg{flex:none}
+.item>span{align-self:stretch;display:flex;flex-direction:column;justify-content:center;padding:8px 0;font-weight:700}
+.item+.item::before{content:"";position:absolute;left:58px;right:20px;top:0;border-top:1px solid var(--line)}
+.item{position:relative}
+.item small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set>.no{color:#B32214}
+.pad20{padding:4px var(--pad) 12px}
+.group.flat{padding-top:0}
+.group.cut{border-top:8px solid var(--mist);margin-top:8px;padding-top:12px}
+.olds{padding:16px var(--pad)}
+.olds .btn{margin-top:12px}
+.expgo.one{grid-template-columns:1fr}

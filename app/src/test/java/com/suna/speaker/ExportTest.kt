@@ -14,11 +14,10 @@ class ExportTest {
         assertEquals("\"a,\"\"b\"", Report.cell("a,\"b")); assertEquals("'=1+1", Report.cell("=1+1"))
         assertEquals("'20261223000012345678", Report.cell("20261223000012345678")); assertEquals("0AB12CD", Report.cell("0AB12CD"))
     }
-    @Test fun thirtyDays() {
+    @Test fun sixtyDays() {
         val now = System.currentTimeMillis()
-        assertTrue(Cleanup.day(now, -30) >= Cleanup.cutoff(now))  // day 30 stays
-        assertTrue(Cleanup.day(now, -31) < Cleanup.cutoff(now))   // day 31 goes
-        assertEquals(Cleanup.day(now, 0), Cleanup.due(Cleanup.day(now, -31), 0))
-        assertEquals(Cleanup.firstStart(now), Cleanup.due(Cleanup.day(now, -200), Cleanup.firstStart(now)))
+        assertTrue(Cleanup.day(now, -60) >= Cleanup.cutoff(now))  // day 60 is not old yet
+        assertTrue(Cleanup.day(now, -61) < Cleanup.cutoff(now))   // day 61 is
+        assertEquals(Cleanup.day(now, 60), Cleanup.askAgain(now))
     }
 }

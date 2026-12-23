@@ -63,11 +63,7 @@ class Engine private constructor(private val app: Context) {
         row.set(id)
         PaymentNotifier.show(app, id, label, p.direction, p.amountPaisa, p.party, p.txnId, postedAt, prefs.str("ui") == "ne")
         store.get(id)?.let { onEvent?.invoke("payment", it.toString()) }
-        clean()
     }
-
-    /** Moves old payments out of history, if the user asked for that. */
-    fun clean() = work.execute { if (cleaner.run()) onEvent?.invoke("status", "null") }
 
     fun repeat(id: Long) {
         val t: JSONObject = store.get(id) ?: return

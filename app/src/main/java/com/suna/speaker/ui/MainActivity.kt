@@ -98,7 +98,6 @@ class MainActivity : Activity() {
         visible = true
         web.resumeTimers(); web.onResume()
         engine.onEvent = ::emit
-        engine.clean()
     }
 
     override fun onStop() {

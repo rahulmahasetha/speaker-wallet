@@ -105,17 +105,18 @@ class Store(c: Context) : SQLiteOpenHelper(c, "suna.db", null, 3) {
             JSONArray().also { while (c.moveToNext()) it.put(c.getString(0)) }
         }
 
+    /** Each wallet name in the database with the app it came from. */
+    fun walletApps(): Map<String, String> =
+        readableDatabase.rawQuery("SELECT label, MAX(pkg) FROM tx GROUP BY label", null).use { c ->
+            HashMap<String, String>().also { while (c.moveToNext()) it[c.getString(0)] = c.getString(1) }
+        }
+
     // Deleting is two steps. "deleted" holds the time a payment was removed from history, or 0.
     // In all three calls an empty list means every payment. Any number of payments is one statement.
     fun delete(ids: List<Long>) = mark(System.currentTimeMillis(), "deleted=0" + pick(ids))
     fun restore(ids: List<Long>) = mark(0, "deleted>0" + pick(ids))
-    /** Moves payments between two times to deleted history. Returns how many. */
-    fun deleteOld(from: Long, to: Long): Int =
-        writableDatabase.update("tx", ContentValues().apply { put("deleted", System.currentTimeMillis()) }, "deleted=0 AND at>=? AND at<?", arrayOf("$from", "$to"))
-            .also { if (it > 0) revision++ }
-    /** The newest of these deleted payments that is older than [before], or 0. */
-    fun newestDeleted(ids: List<Long>, before: Long): Long =
-        readableDatabase.rawQuery("SELECT IFNULL(MAX(at),0) FROM tx WHERE deleted>0 AND at<?" + pick(ids), arrayOf("$before")).use { it.moveToFirst(); it.getLong(0) }
+    /** Moves payments from before this time to deleted history. */
+    fun deleteOld(before: Long) = mark(System.currentTimeMillis(), "deleted=0 AND at<$before")
     /** Gone for good. Only payments that are already in deleted history can be erased. */
     fun erase(ids: List<Long>) { writableDatabase.delete("tx", "deleted>0" + pick(ids), null); revision++ }
     fun deleted(): JSONArray = query("deleted>0", emptyArray(), 1000, 0, "deleted DESC, at DESC")

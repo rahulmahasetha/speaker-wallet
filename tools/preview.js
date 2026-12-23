@@ -7,8 +7,9 @@
   let tx = [T(9, "eSewa", "esewa", true, 1250, "Sita Sharma", at(2), "0AB12CD"), T(8, "Khalti", "khalti", true, 85, "Bikash Tamang", at(19)), T(7, "eSewa", "esewa", false, 3400, "Himal Traders", at(48), "0AB11XK"),
     T(6, "IME Pay", "imepay", true, 540, "", at(75)), T(5, "eSewa", "esewa", true, 25, "Asha Rai", at(96)), T(4, "eSewa", "esewa", true, 12500, "Ram Thapa", start - 5 * H), T(3, "Khalti", "khalti", true, 160.5, "••4567", start - 7 * H), T(2, "eSewa", "esewa", false, 900, "Maya Gurung", start - 30 * H)];
   const q = new URLSearchParams(location.search);
-  const prefs = { ready: !q.has("setup") && !window.FIRST_RUN, ui: q.get("ui") || "ne", voice: q.get("ui") || "ne", neVoice: 1, enVoice: 1, on: true, sayReceived: true, saySent: true, sayWallet: true, hideAmount: false, bell: true, volume: 100, speed: 100, minRupees: 0, quiet: false, quietFrom: 21, quietTo: 6, autoDelete: q.has("old"), exportFirst: true };
-  let old = q.has("old") && { n: 12, first: now - 32 * 24 * H, last: now - 27 * 24 * H, due: now + 72 * H, dueEnd: now + 96 * H };
+  const prefs = { ready: !q.has("setup") && !window.FIRST_RUN, ui: q.get("ui") || "ne", voice: q.get("ui") || "ne", neVoice: 1, enVoice: 1, on: true, sayReceived: true, saySent: true, sayWallet: true, hideAmount: false, bell: true, volume: 100, speed: 100, minRupees: 0, quiet: false, quietFrom: 21, quietTo: 6};
+  if (q.has("old")) tx.push(...[61, 75, 90].map(d => T(100 + d, "eSewa", "esewa", true, d * 10, "Asha Rai", now - d * 24 * H)));
+  let asked = false; const olds = () => tx.filter(x => !x.gone && x.at < start - 60 * 24 * H).map(x => x.at);
   if (q.has("empty")) tx = [];
   let chosen = prefs.ready ? [{ pkg: "com.f1soft.esewa", label: "eSewa", brand: "esewa" }, { pkg: "com.khalti", label: "Khalti", brand: "khalti" }] : [];
   let allowed = prefs.ready && !q.has("denied"), battery = prefs.ready && !q.has("battery"), unread = [{ label: "eSewa", body: "Fund update\nRs. 500 Sita Sharma, remarks: rice", at: now - 3 * H }];
@@ -37,11 +38,11 @@
   const filt = (from, dir, s) => tx.filter(x => !x.gone && x.at >= from && (dir === "all" || x.received === (dir === "in")) && (!s.trim() || (x.party + x.txn + x.label).toLowerCase().includes(s.trim().toLowerCase()) || String(Math.floor(x.paisa / 100)) === s.trim().replace(/,/g, "")));
   const has = (s, x) => !s || s.split(",").includes(String(x.id));
   window.Native = {
-    status: () => JSON.stringify({ prefs, allowed, speaking: talking, sdk: +(q.get("sdk") || 35), xiaomi: q.has("xiaomi"), connected: allowed, battery, quietNow: false, apps: chosen }),
+    status: () => JSON.stringify({ prefs, allowed, speaking: talking, sdk: +(q.get("sdk") || 35), xiaomi: q.has("xiaomi"), samsung: q.has("samsung"), version: "1.6", connected: allowed, battery, quietNow: false, apps: chosen }),
     set(j) { const { k, v } = JSON.parse(j); prefs[k] = v; }, list: (f, e, d, s, n, k, w) => JSON.stringify(filt(f, d, s).filter(x => (!e || x.at < e) && (!w || x.label === w)).slice(k, k + n)),
     wallets: () => JSON.stringify([...new Set(tx.filter(x => !x.gone).map(x => x.label))].sort()),
     walletTotals: (w, f, e) => { const z = d => filt(f, d, "").filter(x => (!e || x.at < e) && (!w || x.label === w)).reduce((n, x) => n + x.paisa, 0), a = filt(f, "all", "").filter(x => (!e || x.at < e) && (!w || x.label === w)).map(x => x.at); return JSON.stringify({ in: z("in"), out: z("out"), n: a.length, first: a.length ? Math.min(...a) : 0 }); },
-    oldPayments: () => JSON.stringify(old || null), oldAnswer() { old = false; }, export(j, s) { later("exported", s ? "shared" : "saved"); }, screen: () => window.savedScreen || "", saveScreen(j) { window.savedScreen = j; },
+    oldPayments: () => { const a = olds(); return JSON.stringify(a.length ? { n: a.length, first: Math.min(...a), last: Math.max(...a), ask: !asked } : null); }, oldKeep() { asked = true; }, oldDelete(b) { tx.forEach(x => { if (x.at < b) x.gone = Date.now(); }); asked = true; }, loadWalletIcons() {}, export(j, s) { later("exported", s ? "shared" : "saved"); }, screen: () => window.savedScreen || "", saveScreen(j) { window.savedScreen = j; },
     totals: f => { const a = filt(f, "in", ""), b = filt(f, "out", ""), z = l => l.reduce((n, x) => n + x.paisa, 0); return JSON.stringify({ in: z(a), inCount: a.length, out: z(b), outCount: b.length }); },
     remove(s) { tx.forEach(x => { if (!x.gone && has(s, x)) x.gone = Date.now(); }); }, restore(s) { tx.forEach(x => { if (has(s, x)) x.gone = 0; }); },
     erase(s) { tx = tx.filter(x => !x.gone || !has(s, x)); }, deletedCount: () => tx.filter(x => x.gone).length, deleted: () => JSON.stringify(tx.filter(x => x.gone).sort((a, b) => b.gone - a.gone)), unread: () => JSON.stringify(unread), clearUnread() { unread = []; },

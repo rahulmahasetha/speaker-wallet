@@ -27,7 +27,7 @@ const money = p => {
   const r = Math.floor(p / 100), x = p % 100;
   return (ne() ? "रु " : "Rs ") + digits(r.toLocaleString("en-IN") + (x ? "." + String(x).padStart(2, "0") : ""));
 };
-const count = n => n === 1 ? t("count1") : t("count", { n });
+const count = (n, k = "count") => n === 1 ? t(k + "1") : t(k, { n });
 const dayStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const clock = ms => { const d = new Date(ms), h = d.getHours(), m = String(d.getMinutes()).padStart(2, "0");
   if (!ne()) return `${h % 12 || 12}:${m} ${h < 12 ? "am" : "pm"}`;
@@ -52,6 +52,9 @@ const P = {
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.5"/>', phone: '<rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M11 17.500h2"/>',
   mail: '<path d="M3 6h18v12H3zM3.500 6.500 12 13l8.500-6.500"/>',
   save: '<path d="M12 3v11M7.5 10 12 14.5 16.5 10M4 16v4h16v-4"/>',
+  speak: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8 9h8M8 12h5"/>', clock: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"/>',
+  info: '<path d="M12 11v6M12 7.500v.1"/><circle cx="12" cy="12" r="9"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.600v.1"/>',
   note: '<path d="M12 8v5M12 16.500v.1"/><circle cx="12" cy="12" r="9"/>',
 };
 const ic = (n, s = 24, w = 2.4) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -61,10 +64,10 @@ const drum = (inner, act, label, off) => `<button class="drum${speaking ? " spea
 /* Logo mark: a loudspeaker marked Rs. From tools/logo.py */
 const LOGO = `<svg viewBox="12 12 84 84" width="100%" height="100%" aria-hidden="true"><path fill="#FFB81C" d="M41.61,53.31L39.58,53.31L39.58,50.25L41.45,50.25L41.91,50.29L42.17,50.35L42.41,50.45L42.60,50.58L42.84,50.83L43.00,51.13L43.07,51.37L43.10,51.63L43.10,51.91L43.07,52.18L42.96,52.53L42.84,52.73L42.69,52.91L42.41,53.11L42.05,53.25ZM26.98,44.52L27.22,44.50L34.63,44.50L35.00,44.46L35.35,44.36L35.68,44.19L55.45,31.17L55.79,31.04L56.08,31.00L59.27,31.00L59.49,31.03L59.77,31.11L60.03,31.25L60.26,31.44L60.45,31.67L60.59,31.93L60.67,32.21L60.70,32.52L60.70,75.48L60.67,75.79L60.59,76.07L60.45,76.33L60.26,76.56L60.03,76.75L59.84,76.86L59.56,76.95L59.27,77.00L56.08,77.00L55.79,76.96L55.45,76.83L35.68,63.81L35.35,63.64L35.00,63.54L34.63,63.50L27.13,63.50L26.84,63.45L26.56,63.36L26.37,63.25L26.14,63.06L25.95,62.83L25.81,62.57L25.73,62.29L25.70,62.07L25.70,45.93L25.73,45.71L25.81,45.43L25.95,45.17L26.09,44.99L26.31,44.80L26.49,44.68L26.69,44.59ZM40.31,55.44L42.88,60.11L46.27,60.11L43.42,55.21L43.94,55.03L44.18,54.92L44.61,54.67L45.00,54.37L45.33,54.03L45.60,53.65L45.83,53.24L45.99,52.81L46.11,52.36L46.16,51.88L46.16,51.42L46.12,51.00L46.04,50.60L45.84,50.02L45.66,49.66L45.43,49.32L45.30,49.16L45.02,48.87L44.69,48.60L44.32,48.37L43.91,48.16L43.46,48.00L42.73,47.83L42.19,47.77L41.63,47.75L36.57,47.75L36.57,60.11L39.58,60.11L39.58,55.44ZM50.50,56.89L47.52,56.89L47.61,57.44L47.79,57.96L48.06,58.45L48.42,58.90L48.86,59.29L49.38,59.62L49.96,59.89L50.61,60.09L51.30,60.21L52.05,60.25L52.74,60.22L53.17,60.15L53.58,60.06L54.15,59.86L54.50,59.70L54.81,59.51L55.21,59.18L55.44,58.93L55.63,58.66L55.85,58.23L55.95,57.92L56.02,57.43L56.02,57.06L55.97,56.68L55.83,56.18L55.68,55.89L55.38,55.51L55.16,55.29L54.93,55.10L54.55,54.87L54.28,54.75L53.31,54.42L51.68,53.98L51.11,53.77L50.94,53.68L50.82,53.57L50.73,53.44L50.66,53.22L50.66,53.07L50.70,52.88L50.80,52.72L50.94,52.58L51.13,52.48L51.37,52.41L51.65,52.38L51.87,52.38L52.10,52.41L52.31,52.46L52.58,52.57L52.74,52.68L52.94,52.88L53.05,53.03L53.15,53.29L53.19,53.49L55.97,53.49L55.87,52.91L55.80,52.63L55.59,52.12L55.46,51.89L55.14,51.45L54.95,51.25L54.53,50.89L54.29,50.73L53.77,50.47L53.49,50.37L53.19,50.29L52.55,50.18L52.20,50.15L51.59,50.15L51.12,50.18L50.67,50.25L50.26,50.34L49.87,50.47L49.50,50.63L49.18,50.82L48.88,51.03L48.63,51.26L48.40,51.51L48.22,51.79L48.07,52.08L47.92,52.54L47.85,53.02L47.85,53.39L47.89,53.76L47.97,54.09L48.09,54.39L48.17,54.53L48.35,54.78L48.56,55.01L48.79,55.20L49.16,55.45L49.43,55.59L49.86,55.75L50.36,55.91L52.18,56.40L52.55,56.53L52.84,56.66L52.98,56.76L53.12,56.94L53.18,57.08L53.19,57.31L53.14,57.50L53.04,57.67L52.88,57.81L52.75,57.89L52.60,57.95L52.33,58.01L52.01,58.03L51.77,58.02L51.55,57.98L51.34,57.92L51.15,57.83L50.89,57.65L50.75,57.51L50.64,57.35L50.56,57.18ZM66.36,46.25L65.76,45.42L65.08,44.60L64.85,44.28L64.69,43.93L64.64,43.74L64.61,43.54L64.60,43.15L64.66,42.77L64.80,42.40L65.01,42.07L65.28,41.78L65.60,41.56L65.96,41.40L66.34,41.31L66.73,41.30L67.12,41.36L67.30,41.43L67.66,41.60L67.97,41.84L68.49,42.43L68.90,42.94L69.30,43.47L69.71,44.07L70.07,44.63L70.40,45.20L70.97,46.30L71.27,46.97L71.72,48.13L71.94,48.83L72.26,50.04L72.40,50.76L72.59,51.99L72.65,52.72L72.70,53.96L72.69,54.62L72.65,55.28L72.59,56.01L72.40,57.24L72.26,57.96L71.94,59.17L71.72,59.87L71.27,61.03L70.97,61.70L70.40,62.80L70.07,63.37L69.71,63.93L69.34,64.47L68.94,65.00L68.53,65.52L68.10,66.02L67.97,66.16L67.66,66.40L67.30,66.57L66.93,66.68L66.54,66.71L66.15,66.66L65.77,66.53L65.43,66.34L65.14,66.08L64.90,65.77L64.72,65.42L64.62,65.04L64.60,64.85L64.61,64.46L64.69,64.07L64.85,63.72L64.96,63.55L65.76,62.58L66.07,62.17L66.64,61.31L66.90,60.87L67.37,59.96L67.77,59.02L68.10,58.05L68.24,57.55L68.47,56.55L68.55,56.05L68.66,55.03L68.70,54.00L68.66,52.97L68.55,51.95L68.36,50.95L68.10,49.95L67.77,48.98L67.37,48.04L66.90,47.13ZM73.78,42.08L73.35,41.42L72.90,40.78L71.80,39.35L71.62,39.00L71.55,38.82L71.48,38.43L71.48,38.04L71.56,37.66L71.71,37.30L71.93,36.97L72.21,36.70L72.54,36.48L72.90,36.33L73.29,36.26L73.68,36.26L74.06,36.34L74.42,36.49L74.59,36.60L74.89,36.85L75.56,37.66L76.12,38.40L76.65,39.15L77.19,39.99L77.63,40.72L78.08,41.53L78.50,42.35L78.89,43.19L79.28,44.11L79.61,44.97L79.89,45.78L80.18,46.73L80.42,47.62L80.63,48.52L80.79,49.36L80.94,50.28L81.06,51.26L81.13,52.12L81.18,53.04L81.20,54.03L81.18,54.96L81.13,55.88L81.06,56.74L80.94,57.72L80.79,58.64L80.63,59.48L80.40,60.44L80.18,61.27L79.91,62.16L79.59,63.10L79.26,63.96L78.92,64.75L78.50,65.65L78.08,66.47L77.63,67.28L77.15,68.07L76.69,68.79L76.16,69.55L75.60,70.29L74.89,71.15L74.59,71.40L74.42,71.51L74.06,71.66L73.87,71.71L73.48,71.75L73.29,71.74L72.90,71.67L72.54,71.52L72.21,71.30L71.93,71.03L71.71,70.70L71.56,70.34L71.51,70.15L71.47,69.76L71.50,69.37L71.62,69.00L71.80,68.65L72.90,67.22L73.35,66.58L73.78,65.92L74.19,65.25L74.57,64.56L74.92,63.86L75.25,63.15L75.56,62.43L75.84,61.70L76.10,60.95L76.33,60.20L76.53,59.44L76.71,58.68L76.86,57.91L76.98,57.13L77.08,56.35L77.14,55.57L77.19,54.79L77.20,54.00L77.19,53.21L77.14,52.43L77.08,51.65L76.98,50.87L76.86,50.09L76.71,49.32L76.53,48.56L76.33,47.80L76.10,47.05L75.84,46.30L75.56,45.57L75.25,44.85L74.92,44.14L74.57,43.44L74.19,42.75Z"/></svg>`;
 
-/* ---------- about: change the name, email or version here ---------- */
-const DEV = { name: "Rahul Mahaseth", email: "rahulmahaseth700@gmail.com", year: 2026, version: "1.4" };
+/* ---------- about: change the name or email here ---------- */
+const DEV = { name: "Rahul Mahaseth", email: "rahulmahaseth700@gmail.com", year: 2026 };
 const about = () => `<header class="abouttop"><button class="icon" data-a="up" aria-label="${t("back")}">${ic("back")}</button>
-    <div><span class="aboutlogo">${LOGO.replaceAll("#FFB81C", "currentColor")}</span><div><h1>Suna</h1><b>${t("aboutWhat")}</b><small>${t("version")} ${digits(DEV.version)}</small></div></div></header>
+    <div><span class="aboutlogo">${LOGO.replaceAll("#FFB81C", "currentColor")}</span><div><h1>Suna</h1><b>${t("aboutWhat")}</b><small>${t("version")} ${digits(S.version)}</small></div></div></header>
   <div class="page"><section class="group aboutdev"><small>${t("devBy")}</small><h2>${DEV.name}</h2>
     <button class="btn mail" data-a="email">${ic("mail", 24, 2.2)}<span>${t("emailUs")}<small>${DEV.email}</small></span></button></section>
   <section class="aboutfacts"><b>${t("stays")}</b><p class="soft">${t("staysHow")}</p><b>${t("notBank")}</b><p class="soft">${t("about")} ${t("noPin")}</p></section>
@@ -100,7 +103,15 @@ function home() {
     ${rows.length ? `<div class="day" style="border-top:8px solid var(--mist)"><h2>${t("today")}</h2></div>${rows.map(x => row(x)).join("")}`
       : `<div class="empty" style="border-top:8px solid var(--mist)"><h2>${t("emptyToday")}</h2><p class="soft">${t("emptyTodayHow")}</p></div>`}</div>${tabs()}`;
 }
-const row = (x, act = "open", when = "", on) => `<button class="row" data-a="${act}" data-id="${x.id}"${on === undefined ? "" : ` role="checkbox" aria-checked="${on}"`}>${on === undefined ? `<span class="mark ${x.received ? "" : "out"}"></span>` : `<i class="tick"></i>`}
+/* Real wallet icons, read from the phone. Each is one CSS rule, however many payments show it. Until it comes, or if the app is gone, the first letter shows. */
+const walletIds = new Map(), iconRules = document.head.appendChild(document.createElement("style")); let iconT = 0;
+const walletId = label => { let i = walletIds.get(label); if (i === undefined) { walletIds.set(label, i = walletIds.size); clearTimeout(iconT); iconT = setTimeout(() => Native.loadWalletIcons(), 0); } return i; };
+const walletIcon = (label, more = "") => `<span class="wi w${walletId(label)}" aria-hidden="true"><s>${esc(label[0] || "?")}</s>${more}</span>`;
+function showWalletIcons(x) {
+  for (const k in x) if (!walletIds.has(k)) walletIds.set(k, walletIds.size);
+  iconRules.textContent = Object.entries(x).filter(e => /^data:image\/png;base64,[\w+/=]+$/.test(e[1])).map(([k, u]) => `.w${walletIds.get(k)}{background:url(${u}) center/cover}.w${walletIds.get(k)} s{display:none}`).join("");
+}
+const row = (x, act = "open", when = "", on) => `<button class="row" data-a="${act}" data-id="${x.id}"${on === undefined ? "" : ` role="checkbox" aria-checked="${on}"`}>${on === undefined ? walletIcon(x.label, `<i class="${x.received ? "" : "out"}"></i>`) : `<i class="tick"></i>`}
   <span class="mid"><b>${esc(x.party || x.label)}</b><span class="soft small">${x.party ? esc(x.label) + ", " : ""}${when}${clock(x.at)}</span></span>
   <span class="sum ${x.received ? "in" : "out"}">${x.received ? "+" : "−"} ${money(x.paisa)}</span></button>`;
 const tabs = () => `<nav class="tabs">${[["home", "home", "today"], ["history", "list", "history"], ["settings", "set", "settings"]].map(([v, i, k]) =>
@@ -142,9 +153,9 @@ function datesSheet() {
 }
 
 /* One button for each chosen payment app, and for any other wallet with saved payments. */
-function walletBar() {
-  const all = [...new Set([...S.apps.map(a => a.label), ...J(Native.wallets()), ...(hist.app ? [hist.app] : [])])];
-  return all.length < 2 ? "" : `<div class="wallets" role="group" aria-label="${t("app")}">${["", ...all].map(w => `<button data-a="wallet" data-v="${esc(w)}" aria-pressed="${w === hist.app}">${w ? esc(w) : t("everyApp")}</button>`).join("")}</div>`;
+function walletBar(act = "wallet", on = hist.app) {
+  const all = [...new Set([...S.apps.map(a => a.label), ...J(Native.wallets()), ...(on ? [on] : [])])];
+  return all.length < 2 ? "" : `<div class="wallets" role="group" aria-label="${t("app")}">${["", ...all].map(w => `<button data-a="${act}" data-v="${esc(w)}" aria-pressed="${w === on}">${w ? walletIcon(w) + esc(w) : t("everyApp")}</button>`).join("")}</div>`;
 }
 function sums() {
   const s = J(Native.walletTotals(hist.app, ...range())), w = hist.app, one = (k, all, v, c) => `<div>${esc(w ? t(k, { w }) : t(all))}<strong class="${c}">${money(v)}</strong></div>`;
@@ -152,12 +163,12 @@ function sums() {
 }
 
 /* ---------- export ---------- */
-let exp = { when: "month", a: "", b: "", app: "", type: "pdf", old: false }; // old: opened from the reminder
+let exp = { when: "month", a: "", b: "", app: "", type: "pdf" };
 function exportPage() {
-  const [from, to] = range(exp), s = J(Native.walletTotals(exp.app, from, to)), now = iso(new Date()), T = exp.type.toUpperCase();
+  const [from, to] = range(exp), s = J(Native.walletTotals(exp.app, from, to)), now = iso(new Date()), T = exp.type.toUpperCase(), apps = walletBar("expApp", exp.app);
   const f = (id, k, v) => `<label>${t(k)}<input type="date" id="${id}" max="${now}" value="${v}"></label>`, first = from || s.first;
   const file = (k, how) => `<button data-a="expType" data-v="${k}" aria-pressed="${exp.type === k}"><b>${k.toUpperCase()}</b><small>${t(how)}</small></button>`;
-  return `${upBar(`<span class="exptitle">${t("exportTitle")}</span>`)}<div class="page export"><h2>${t("whichDates")}</h2>
+  return `${upBar(`<span class="exptitle">${t("exportTitle")}</span>`)}<div class="page export">${apps ? `<h2>${t("whichApps")}</h2>${apps}` : ""}<h2>${t("whichDates")}</h2>
     <div class="presets">${["today", "yesterday", "week", "month", "lastMonth", "all"].map(k => `<button data-a="expWhen" data-v="${k}" aria-pressed="${exp.when === k}">${t("d_" + k)}</button>`).join("")}</div>
     <div class="days">${f("eA", "from", first ? iso(new Date(first)) : "")}${f("eB", "to", to ? iso(new Date(to - 1)) : now)}</div>
     <h2>${t("whichFile")}</h2><div class="presets files">${file("pdf", "pdfHow")}${file("csv", "csvHow")}</div>
@@ -165,12 +176,12 @@ function exportPage() {
     <div class="expgo"><button class="btn" data-a="expSave" ${s.n ? "" : "disabled"}>${t("saveFile", { f: T })}</button><button class="btn plain" data-a="expShare" ${s.n ? "" : "disabled"}>${t("share")}</button></div>`;
 }
 const runExport = share => { const [from, to] = range(exp); Native.export(JSON.stringify({ from, to, app: exp.app, type: exp.type }), share); };
-/* Old payments that will be deleted soon. Only when the user turned deleting and the reminder on. */
+/* Payments older than 60 days. Suna asks, and nothing is deleted without an answer. */
+const oldDates = o => { const d = ms => { const s = iso(new Date(ms)); return shortDay(s); }; return { a: d(o.first), b: d(o.last) }; };
 function oldCard() {
-  const o = S.prefs.autoDelete && S.prefs.exportFirst && J(Native.oldPayments()); if (!o) return "";
-  const d = ms => shortDay(iso(new Date(ms))), a = d(o.due), b = d(o.dueEnd), p = d(o.first), q = d(o.last);
-  return `<div class="old"><h2>${o.n === 1 ? t("old1") : t("oldN", { n: o.n })} ${a === b ? t("oldOn", { a }) : t("oldFrom", { a, b })}</h2><p class="soft">${p === q ? t("oldDay", { a: p }) : t("oldDays", { a: p, b: q })} ${t("oldCopy")}</p>
-    <button class="btn" data-a="oldExport" data-x="${o.first}" data-y="${o.last}">${t("oldExport")}</button><div><button class="btn plain" data-a="oldKeep">${t("oldKeep")}</button><button class="btn plain" data-a="oldOk">${t("oldOk")}</button></div></div>`;
+  const o = J(Native.oldPayments()); if (!o || !o.ask) return "";
+  return `<div class="old"><h2>${t("oldTitle")}</h2><p class="soft">${o.n === 1 ? t("old1") : t("oldN", { n: o.n })} ${t("oldSafe")}</p>
+    <div><button class="btn" data-a="oldKeep">${t("keep")}</button><button class="btn danger" data-a="oldAsk">${t("del")}</button></div><button class="link" data-a="oldExport" data-x="${o.first}" data-y="${o.last}">${t("oldExport")}</button></div>`;
 }
 // People may type Nepali digits, so search with plain ones.
 const plain = q => q.replace(/[०-९]/g, d => "०१२३४५६७८९".indexOf(d));
@@ -211,25 +222,34 @@ function settings() {
       <div style="padding:16px 20px;display:grid;gap:10px"><button class="btn" data-a="copyUnread">${t("copy")}</button><button class="btn plain" data-a="clearUnread">${t("clearAll")}</button></div>` : `<div class="empty"><h2>${t("unreadNone")}</h2></div>`}</div>`; }
   if (sub === "deleted") return deleted();
   if (sub === "about") return about();
-  const p = S.prefs, names = S.apps.map(a => esc(a.label)).join(", ");
+  if (SUBS[sub]) return SUBS[sub]();
+  const p = S.prefs, bad = problem(), names = S.apps.map(a => a.label).join(", "), speaks = [p.sayReceived && "sayIn", p.saySent && "saySent"].filter(Boolean);
+  const voice = `${p.voice === "ne" ? "नेपाली" : "English"}, ${t(p.voice + "Voices").split(",")[p[p.voice + "Voice"] - 1] || ""}, ${t("loud")} ${digits(p.volume)}%`;
+  const item = (i, a, label, now) => `<button class="set item" data-a="${a}">${ic(i, 22, 2.1)}<span>${t(label)}<small>${esc(now)}</small></span>${ic("next", 18)}</button>`;
   return `<div class="page"><header class="head"><h1>${t("settings")}</h1></header>
-    <section class="group" style="padding-top:0"><h2>भाषा / Language</h2>${langPick()}${voicePick()}</section>
-    <section class="group">${link("sub:apps", t("sApps"), names || t("fixApps"))}</section>
-    <section class="group"><h2>${t("sVoice")}</h2>
-      <button class="set" data-a="test"><span>${t("testVoice")}<small>${t("testSay")}</small></span>${ic("home", 28)}</button>
-      ${slider("volume", "loud", 10, 100, 10)}${slider("speed", "speed", 70, 150, 10)}
-      ${setRow("bell", "bell")}${setRow("sayWallet", "sayWallet")}${setRow("hideAmount", "hide", "hideHow")}</section>
-    <section class="group"><h2>${t("sWhat")}</h2>${setRow("sayReceived", "sayIn")}${setRow("saySent", "saySent", "saySentHow")}
-      <div class="set"><span>${t("min")}</span><input class="num" id="min" inputmode="numeric" maxlength="6" value="${p.minRupees ? digits(p.minRupees) : ""}" placeholder="${ne() ? "रु ०" : "Rs 0"}" aria-label="${t("min")}"></div>
-      ${setRow("quiet", "quiet", "quietHow")}${p.quiet ? `<div class="times">${stepper("quietFrom", "from")}${stepper("quietTo", "to")}</div>` : ""}</section>
-    <section class="group"><h2>${t("sHelp")}</h2>${link("goAccess", t("access"), t(S.allowed ? "on" : "off"))}${link("goBattery", t("battery"), t(S.battery ? "batteryOk" : "batteryBad"))}
-      ${link("sub:check", t("check"))}${link("sub:unread", t("unread"))}</section>
-    <section class="group"><h2>${t("sData")}</h2><p class="soft" style="padding:0 20px 10px">${t("dataHow")}</p>
-      ${link("sub:export", t("exportTitle"), t("exportHow"))}${setRow("autoDelete", "auto30", "auto30How")}${p.autoDelete ? setRow("exportFirst", "remind", "remindHow") : ""}
-      <div style="padding:6px 20px"><button class="btn plain" data-a="wipe">${t("wipe")}</button></div>${link("sub:deleted", t("deletedHistory"), count(Native.deletedCount()))}</section>
-    ${link("sub:about", t("aboutApp"), t("aboutHow"))}
-    <p class="foot soft small">${t("devBy")} ${DEV.name}<br>© ${digits(DEV.year)} ${t("rights")}</p></div>${tabs()}`;
+    <div class="seg letters" role="group" aria-label="${t("lettersHow")}">${[["ne", "नेपाली"], ["en", "English"]].map(([v, n]) => `<button data-a="lang" data-k="ui" data-v="${v}" aria-pressed="${p.ui === v}">${n}</button>`).join("")}</div>
+    ${bad ? `<div class="health bad">${ic("note", 24)}<span><b>${t(bad[0])}</b></span><button data-a="${bad[1]}">${t(bad[3] || "fix")}</button></div>` : `<div class="health">${ic("tick", 24, 2.8)}<span><b>${t("ready")}</b><small>${t("readyHow")}</small></span></div>`}
+    ${item("home", "sub:voice", "sVoice", voice)}${item("phone", "sub:apps", "sApps", names || t("fixApps"))}${item("speak", "sub:speak", "sWhat", speaks.length ? speaks.map(k => t(k)).join(", ") : t("speaksNone"))}
+    ${item("clock", "sub:data", "sHistory", t("sHistoryHow"))}${item("help", "sub:help", "sHelp", t("sHelpHow"))}${item("info", "sub:about", "aboutApp", DEV.name + ", " + t("version") + " " + digits(S.version))}</div>${tabs()}`;
 }
+/* The pages behind the rows of Settings. */
+const SUBS = {
+  voice: () => `${upBar(t("sVoice"))}<div class="page">${langSeg("voice", t("speakIn"), "voiceHow")}${voicePick()}<section class="group cut">${slider("volume", "loud", 10, 100, 10)}${slider("speed", "speed", 70, 150, 10)}</section>
+    ${setRow("bell", "bell")}${setRow("sayWallet", "sayWallet")}</div><div class="expgo one"><button class="btn" data-a="test">${ic("home", 24)}${t("testVoice")}</button></div>`,
+  speak: () => { const p = S.prefs; return `${upBar(t("sWhat"))}<div class="page"><section class="group flat">${setRow("sayReceived", "sayIn")}${setRow("saySent", "saySent", "saySentHow")}</section>
+    <section class="group">${setRow("hideAmount", "hide", "hideHow")}
+      <div class="set"><span>${t("min")}<small>${t("minHow")}</small></span><input class="num" id="min" inputmode="numeric" maxlength="6" value="${p.minRupees ? digits(p.minRupees) : ""}" placeholder="${ne() ? "रु ०" : "Rs 0"}" aria-label="${t("min")}"></div></section>
+    ${setRow("quiet", "quiet", "quietHow")}${p.quiet ? `<div class="times">${stepper("quietFrom", "from")}${stepper("quietTo", "to")}</div>` : ""}</div>`; },
+  data: () => { const o = J(Native.oldPayments()); return `${upBar(t("sHistory"))}<div class="page"><p class="soft pad20">${t("dataHow")}</p>
+    <section class="group flat">${link("sub:export", t("exportTitle"), t("exportHow"))}${link("sub:deleted", t("deletedHistory"), count(Native.deletedCount()))}</section>
+    ${o ? `<div class="olds"><b>${o.n === 1 ? t("old1") : t("oldN", { n: o.n })}</b><p class="soft">${t("oldStay")}</p><button class="btn" data-a="oldAsk">${t("oldDelete")}</button><button class="btn danger" data-a="wipe">${t("wipe")}</button></div>` : `<div class="olds"><b>${t("oldHistory")}</b><p class="soft">${t("oldNever")}</p></div>`}</div>`; },
+  help: () => { const stat = (a, label, how, ok, yes, no) => `<button class="set" data-a="${a}"><span>${t(label)}<small>${t(how)}</small></span><b class="${ok ? "in" : "no"}">${t(ok ? yes : no)}</b>${ic("next", 18)}</button>`;
+    return `${upBar(t("sHelp"))}<div class="page"><section class="group flat"><h2>${t("noSpeak")}</h2>${stat("goAccess", "access", "accessHow", S.allowed, "on", "off")}${stat("goBattery", "battery", "batteryHow", S.battery, "batteryOk", "batteryNo")}</section>
+    <section class="group"><h2>${t("missing")}</h2>${link("sub:check", t("check"), t("checkShort"))}${link("sub:unread", t("unread"), count(J(Native.unread()).length, "msg"))}</section>
+    ${link("email", t("emailUs"), DEV.email)}</div>`; },
+  battery: () => `${upBar(t("battery"))}<div class="page pad20">${S.battery ? `<div class="okline">${ic("tick", 30, 3.4)}${t("batteryDone")}</div>` : `<p class="soft" style="margin-bottom:16px">${t("batteryWhy")}</p>${batteryHelp()}`}</div>
+    <div class="expgo one"><button class="btn" data-a="openBattery">${batteryBtn()}</button></div>`,
+};
 const upBar = title => `<header class="head back"><button class="icon" data-a="up" aria-label="${t("back")}">${ic("back")}</button><h1>${title}</h1></header>`;
 function deleted() {
   const d = see(J(Native.deleted()));
@@ -261,11 +281,10 @@ function appList() {
 /* ---------- setup ---------- */
 const stepList = keys => `<ol class="steps">${keys.map(k => `<li><span>${t(k)}</span></li>`).join("")}</ol>`;
 /* How to choose "Unrestricted". Older phones have a different page. */
-const batteryHelp = () => { const direct = S.sdk >= 31 || S.xiaomi, dot = on => `<span class="dot${on ? " on" : ""}"></span>`;
+const batteryHelp = () => { const direct = S.sdk >= 31 || S.xiaomi || S.samsung, dot = on => `<span class="dot${on ? " on" : ""}"></span>`;
   return (direct ? `<div class="phone" aria-hidden="true"><div class="set"><span>${S.xiaomi ? "No restrictions" : "Unrestricted"}</span>${dot(true)}</div><div class="set"><span>${S.xiaomi ? "Battery saver" : "Optimized"}</span>${dot(false)}</div></div>` : "") +
-    stepList(direct ? ["b1", "b2", S.xiaomi ? "b3x" : "b3", "p1d"] : ["b1", "b2old", "b3old", "p1d"]) + `<p class="soft">${t("bAuto")}</p>`; };
-const batterySheet = () => { hideToast(); layer.innerHTML = `<div class="scrim" data-a="close"><div class="sheet" role="dialog" aria-modal="true"><h1>${t("battery")}</h1>${S.battery ? `<div class="okline" style="margin-top:14px">${ic("tick", 30, 3.4)}${t("batteryDone")}</div>` : `<div style="margin-top:14px">${batteryHelp()}</div>`}
-    <button class="btn" style="margin-top:18px" data-a="openBattery">${t("openBatt")}</button></div></div>`; };
+    stepList(S.samsung ? ["b1", "b2s", "b3", "p1d"] : direct ? ["b1", "b2", S.xiaomi ? "b3x" : "b3", "p1d"] : ["b1", "b2old", "b3old", "p1d"]) + (S.samsung ? "" : `<p class="soft">${t("bAuto")}</p>`); };
+const batteryBtn = () => t(S.samsung ? "appInfo" : "openBatt");
 function setup() {
   if (step === 0) return `<div class="lang">${drum(LOGO, "none", "Suna").replace("<button", '<button tabindex="-1" aria-hidden="true"')}<div class="brand">Suna</div>
     <div class="pick"><h1>${t("pickLang")}</h1>${langPick()}<button class="btn" data-a="next">${t("next")}</button></div></div>`;
@@ -279,7 +298,7 @@ function setup() {
      <details><summary>${t("greyed")}</summary><p>${t("greyedHow")}</p><button class="link" data-a="appInfo">${t("appInfo")}</button></details>`,
     S.allowed ? `<button class="btn" data-a="next">${t("next")}</button>` : `<button class="btn" data-a="goAccess">${t(S.sdk >= 30 ? "turnOn" : "openSet")}</button>`);
   if (step === 4) return wrap("t1b", "bHow", S.battery ? `<div class="okline">${ic("tick", 30, 3.4)}${t("batteryDone")}</div>` : batteryHelp(),
-    S.battery ? `<button class="btn" data-a="next">${t("next")}</button>` : `<button class="btn" data-a="openBattery">${t("openBatt")}</button><button class="btn plain" data-a="next">${t("battSet")}</button>`);
+    S.battery ? `<button class="btn" data-a="next">${t("next")}</button>` : `<button class="btn" data-a="openBattery">${batteryBtn()}</button><button class="btn plain" data-a="next">${t("battSet")}</button>`);
   return wrap("t1", "t1How", `<div style="padding:16px 0 10px">${drum(`<span class="say">${money(50000)}</span>`, "test", t("testVoice"))}</div>
     <details><summary>${t("noSound")}</summary><p>${t("noSoundHow")}</p></details>`, `<button class="btn" data-a="finish" ${tested ? "" : "disabled"}>${t("heard")}</button>`);
 }
@@ -391,17 +410,20 @@ const ACT = {
     if (v === "pick") { const a = $("#dA").value, b = $("#dB").value; if (!a && !b) return; [hist.a, hist.b] = [a || b, b || a].sort(); }
     hist.when = v; hist.limit = PAGE; closeLayer(); scrolls[key()] = 0; draw(); remember();
   },
-  export() { exp = { ...exp, when: hist.when, a: hist.a, b: hist.b, app: hist.app, old: false }; go("history", "export"); },
+  export() { exp = { ...exp, when: hist.when, a: hist.a, b: hist.b, app: hist.app }; go("history", "export"); },
+  expApp(e) { exp.app = e.dataset.v; redraw(); },
   expWhen(e) { exp.when = e.dataset.v; redraw(); }, expType(e) { exp.type = e.dataset.v; redraw(); },
   expSave: () => runExport(false), expShare: () => runExport(true),
-  oldExport(e) { exp = { ...exp, when: "pick", a: iso(new Date(+e.dataset.x)), b: iso(new Date(+e.dataset.y)), app: "", old: true }; go("home", "export"); },
-  oldKeep() { Native.oldAnswer(true); redraw(); toast(t("oldKept")); }, oldOk() { Native.oldAnswer(false); redraw(); },
+  oldExport(e) { exp = { ...exp, when: "pick", a: iso(new Date(+e.dataset.x)), b: iso(new Date(+e.dataset.y)), app: "" }; go("home", "export"); },
+  oldKeep() { Native.oldKeep(); redraw(); toast(t("oldKept")); },
+  oldAsk(e) { const o = J(Native.oldPayments()); if (o) ask(o.n === 1 ? t("oldAsk1") : t("oldAskN", { n: o.n }), t("oldAskHow", oldDates(o)), t("yesDelete"), "oldYes", o.last + 1); },
+  oldYes(e) { Native.oldDelete(+e.dataset.id); last = null; closeLayer(); redraw(); toast(t("wiped")); },
   clearSearch() { hist = { dir: "all", q: "", app: "", when: "all", a: "", b: "", limit: PAGE }; scrolls[key()] = 0; draw(); },
   more(e) { const skip = hist.limit; hist.limit += PAGE; e.parentElement.outerHTML = histRows(skip); },
   voiceNo(e) { save(e.dataset.k, +e.dataset.v); redraw(); Native.test(500, true); },
   lang(e) { save(e.dataset.k, e.dataset.v); redraw(); if (e.dataset.k === "voice") Native.test(500, true); },
   hour(e) { save(e.dataset.k, (S.prefs[e.dataset.k] + +e.dataset.v + 24) % 24); redraw(); },
-  goAccess() { Native.openAccess(); }, goBattery: () => batterySheet(), openBattery() { closeLayer(); Native.openBattery(); }, appInfo() { Native.openAppInfo(); }, goApps() { go("settings", "apps"); },
+  goAccess() { Native.openAccess(); }, goBattery() { go("settings", "battery"); }, openBattery() { Native.openBattery(); }, appInfo() { Native.openAppInfo(); }, goApps() { go("settings", "apps"); },
   showAll() { showAll = true; redraw(); const p = apps.filter(a => !a.icon).map(a => a.pkg); if (p.length) Native.loadIcons(p.join(",")); },
   app(e) { const a = apps.find(x => x.pkg === e.dataset.p); a.on = !a.on; Native.setApp(a.pkg, a.label, a.on); e.setAttribute("aria-checked", a.on); S = J(Native.status()); const n = $(".go [data-a=next]"); if (n) n.disabled = !S.apps.length; },
   check() { const v = $("#msg").value.trim(); if (!v) return $("#msg").focus(); const r = J(Native.check(v));
@@ -419,8 +441,8 @@ document.addEventListener("click", ev => {
   const e = ev.target.closest("[data-a]"); if (!e || e.disabled) return;
   if (e.dataset.id === "sel" && !(sel && sel.size)) return; // nothing ticked must never mean "all"
   const [a, x] = e.dataset.a.split(":");
-  if (a === "pref") { save(x, !S.prefs[x]); return x === "quiet" || x === "autoDelete" ? redraw() : e.setAttribute("aria-checked", S.prefs[x]); }
-  if (a === "sub") { if (x === "export") exp = { ...exp, when: "month", app: "", old: false }; return go("settings", x); }
+  if (a === "pref") { save(x, !S.prefs[x]); return x === "quiet" ? redraw() : e.setAttribute("aria-checked", S.prefs[x]); }
+  if (a === "sub") { if (x === "export") exp = { ...exp, when: "month", app: "" }; return go("settings", x); }
   ACT[a](e, ev);
 });
 let qT;
@@ -446,7 +468,8 @@ window.onNative = (name, x) => {
   }
   if (name === "icons") { for (const a of apps || []) if (x[a.pkg]) a.icon = x[a.pkg]; document.querySelectorAll(".app").forEach(e => { const u = x[e.dataset.p]; if (u) { const m = new Image(); m.src = u; m.alt = ""; e.querySelector(".noicon").replaceChildren(m); } }); return; }
   if (name === "status") return refresh();
-  if (name === "exported") { if (x !== "failed" && exp.old) { exp.old = false; Native.oldAnswer(false); } if (x !== "shared") toast(t(x === "saved" ? "expSaved" : "expFailed")); return; }
+  if (name === "walletIcons") return showWalletIcons(x);
+  if (name === "exported") { if (x !== "shared") toast(t(x === "saved" ? "expSaved" : "expFailed")); return; }
   if (name === "payment") {
     last = x; const typing = document.activeElement && document.activeElement.matches("input,textarea");
     if (step < 0 && view === "home") redraw(); else counter();

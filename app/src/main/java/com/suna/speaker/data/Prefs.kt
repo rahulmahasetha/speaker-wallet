@@ -13,7 +13,7 @@ class Prefs(c: Context) {
         "sayReceived" to true, "saySent" to true, "sayWallet" to true, "hideAmount" to false, "bell" to true,
         "volume" to 100, "speed" to 100, "minRupees" to 0,
         "quiet" to false, "quietFrom" to 21, "quietTo" to 6,
-        "autoDelete" to false, "exportFirst" to true, "cleanStart" to 0, "cleanKeep" to 0, "cleanSeen" to 0
+        "askAfter" to 0
     )
 
     fun bool(k: String) = sp.getBoolean(k, defaults[k] as Boolean)

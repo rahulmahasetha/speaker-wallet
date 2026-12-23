@@ -39,29 +39,30 @@ class Bridge(private val a: MainActivity, private val e: Engine) {
         .put("rev", e.store.revision)
         .put("sdk", Build.VERSION.SDK_INT)
         .put("xiaomi", xiaomi)
+        .put("samsung", samsung)
+        .put("version", version)
         .put("quietNow", e.prefs.isQuietNow())
         .put("apps", JSONArray(e.prefs.apps().map { (p, l) -> JSONObject().put("pkg", p).put("label", l).put("brand", Wallets.brand(p, l) ?: "") }))
         .toString()
 
-    @JavascriptInterface fun set(json: String) {
-        JSONObject(json).let { e.prefs.set(it.getString("k"), it.get("v")); if (it.getString("k") == "autoDelete" && it.get("v") == true) e.cleaner.turnedOn() }
-    }
+    @JavascriptInterface fun set(json: String) { JSONObject(json).let { e.prefs.set(it.getString("k"), it.get("v")) } }
 
     @JavascriptInterface fun list(from: Double, to: Double, dir: String, q: String, limit: Int, skip: Int, wallet: String): String = e.store.list(from.toLong(), to.toLong(), dir, q, limit, skip, wallet).toString()
     @JavascriptInterface fun walletTotals(wallet: String, from: Double, to: Double): String = e.store.walletTotals(wallet, from.toLong(), to.toLong()).toString()
     @JavascriptInterface fun wallets(): String = e.store.wallets().toString()
     @JavascriptInterface fun totals(from: Double): String = e.store.totals(from.toLong()).toString()
     @JavascriptInterface fun remove(ids: String) = e.store.delete(list(ids))
-    @JavascriptInterface fun restore(ids: String) = e.cleaner.restore(list(ids))
+    @JavascriptInterface fun restore(ids: String) = e.store.restore(list(ids))
     @JavascriptInterface fun erase(ids: String) = e.store.erase(list(ids))
     @JavascriptInterface fun deleted(): String = e.store.deleted().toString()
     @JavascriptInterface fun deletedCount(): Int = e.store.deletedCount()
     /** "3,8,12" to numbers. An empty text means every payment, so anything unreadable must stop here. */
     private fun list(ids: String): List<Long> = if (ids.isEmpty()) emptyList() else ids.split(",").map { it.toLong() }
 
-    /** Old payments that will soon leave history, or "null". */
-    @JavascriptInterface fun oldPayments(): String = e.cleaner.reminder()?.toString() ?: "null"
-    @JavascriptInterface fun oldAnswer(keep: Boolean) = e.cleaner.answer(keep)
+    /** Payments older than 60 days, or "null". They only leave history through oldDelete, after the user confirms. */
+    @JavascriptInterface fun oldPayments(): String = e.cleaner.old()?.toString() ?: "null"
+    @JavascriptInterface fun oldKeep() = e.cleaner.answered()
+    @JavascriptInterface fun oldDelete(before: Double) = e.cleaner.delete(before.toLong())
 
     /** Asks where to save the file, or makes it and opens Android's share list. */
     @JavascriptInterface fun export(json: String, share: Boolean) { if (share) a.shareExport(json) else a.saveExport(json) }
@@ -111,6 +112,14 @@ class Bridge(private val a: MainActivity, private val e: Engine) {
         thread { a.emit("icons", JSONObject().also { j -> pkgs.split(",").forEach { j.put(it, icon(it)) } }.toString()) }
     }
 
+    /** The real icon of each wallet in history, read from the phone. Empty when the app is no longer installed. */
+    @JavascriptInterface fun loadWalletIcons() {
+        thread {
+            val apps = e.store.walletApps() + e.prefs.apps().entries.associate { it.value to it.key }
+            a.emit("walletIcons", JSONObject().also { j -> apps.forEach { (label, pkg) -> j.put(label, icon(pkg)) } }.toString())
+        }
+    }
+
     private fun icon(pkg: String): String = try { icon(a.packageManager.getApplicationIcon(pkg)) } catch (_: Exception) { "" }
 
     private fun icon(d: android.graphics.drawable.Drawable): String {
@@ -123,6 +132,8 @@ class Bridge(private val a: MainActivity, private val e: Engine) {
     @JavascriptInterface fun setApp(pkg: String, label: String, on: Boolean) { if (!Wallets.isChat(pkg)) e.prefs.setApp(pkg, label, on) }
 
     private val xiaomi = Build.MANUFACTURER.lowercase() in listOf("xiaomi", "redmi", "poco")
+    private val samsung = Build.MANUFACTURER.lowercase() == "samsung"
+    private val version = try { a.packageManager.getPackageInfo(a.packageName, 0).versionName } catch (_: Exception) { null } ?: ""
     private val self = Uri.parse("package:" + a.packageName)
     private val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self)
 
@@ -132,8 +143,12 @@ class Bridge(private val a: MainActivity, private val e: Engine) {
             .putExtra("android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME", ComponentName(a, PaymentListener::class.java).flattenToString()),
         Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
 
-    /** The page where the user can choose "Unrestricted" (Android 12+) or "No restrictions" (Xiaomi). */
+    /**
+     * The page where the user can choose "Unrestricted" (Android 12+) or "No restrictions" (Xiaomi).
+     * On Samsung the direct page has only an on/off switch, so App info opens and the user taps Battery there.
+     */
     @JavascriptInterface fun openBattery() = open(
+        if (samsung) appInfo else null,
         if (!xiaomi) null else Intent().setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"))
             .putExtra("package_name", a.packageName).putExtra("package_label", "Suna"),
         if (Build.VERSION.SDK_INT < 31) null else Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", self),
